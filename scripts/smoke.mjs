@@ -32,7 +32,7 @@ try {
 
   const launcher = join(dir, 'node_modules', '@mathieuc', 'tradingview', 'bin', 'tradingview.mjs');
   const help = run('node', [launcher, '--help'], dir);
-  if (!help.includes('Autonomous agent (recommended)')) throw new Error('CLI help missing');
+  if (!help.includes('Get help with your project (form)')) throw new Error('CLI help missing');
   const prompt = run('node', [launcher, '--choice', '4'], dir);
   if (!prompt.includes('@mathieuc/tradingview')) throw new Error('CLI prompt missing');
   const noTty = spawnSync('node', [launcher], { cwd: dir, encoding: 'utf8' });

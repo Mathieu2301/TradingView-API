@@ -1,7 +1,7 @@
 import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 
-export const LANDING_URL = 'https://molted.studio/dreams/ai-agent-for-tradingview-data?utm_source=github&utm_medium=cli&utm_campaign=tradingview-api';
+export const LANDING_URL = 'https://forms.gle/qPp5RKo8L55C5oJE7';
 export const PACKAGE_SPEC = '@mathieuc/tradingview';
 export const AGENT_PROMPT = `Help me build a project using TradingView-API V4 (${PACKAGE_SPEC}).
 First ask what I want to build and inspect the current project and its instructions before making changes.
@@ -16,7 +16,7 @@ export const HELP = `TradingView-API quick-start (Node.js 20+)
 
 Usage: npx @mathieuc/tradingview [--choice 1|2|3|4|5]
 
-1. Autonomous agent (recommended)
+1. Get help with your project (form)
 2. Claude Code CLI
 3. Codex CLI
 4. Another local coding agent
@@ -41,7 +41,7 @@ function printPrompt(log: (text: string) => void): void {
 }
 
 function openLanding({ run, log, platform, env }: Required<Runtime>): number {
-  log(`Continue with an autonomous agent:\n${LANDING_URL}`);
+  log(`Get help with your project:\n${LANDING_URL}`);
   const [command, args]: [string, string[]] = platform === 'darwin' ? ['open', [LANDING_URL]]
     : platform === 'win32' ? ['rundll32.exe', ['url.dll,FileProtocolHandler', LANDING_URL]]
       : ['xdg-open', [LANDING_URL]];

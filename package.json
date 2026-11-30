@@ -29,8 +29,6 @@
     "docs",
     "scripts/endurance.mjs",
     "scripts/probe-account.mjs",
-    "assets",
-    "!assets/readme-film*.webp",
     "llms.txt",
     "examples",
     "scripts/parity.mjs",

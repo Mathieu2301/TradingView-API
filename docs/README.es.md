@@ -11,11 +11,12 @@
 
 🌐 [English](../README.md) · [Français](README.fr.md) · Español · [Português](README.pt.md)
 
+> [!NOTE]
+> **Proyecto no oficial e independiente.** No está afiliado, respaldado ni patrocinado por TradingView, Inc. TradingView es una marca de TradingView, Inc. Úsalo con tu propia cuenta y respetando los [Términos de uso de TradingView](https://www.tradingview.com/policies/).
+
 ## 🟢 ¿Necesitas ayuda con tu proyecto?
 
-🚀 **[Haz clic aquí para recibir ayuda con tu proyecto](https://molted.studio/dreams/ai-agent-for-tradingview-data?utm_source=github&utm_medium=readme&utm_campaign=tradingview-api&utm_content=need-help)**
-
-<a href="https://molted.studio/dreams/ai-agent-for-tradingview-data?utm_source=github&utm_medium=readme&utm_campaign=tradingview-api&utm_content=film"><img src="../assets/readme-film.webp" alt="Película: un trader recibe ayuda de un agente de IA que instala TradingView-API, prueba su estrategia con datos históricos y la ejecuta en una cuenta demo" width="100%"></a>
+🚀 **[Haz clic aquí para recibir ayuda con tu proyecto](https://forms.gle/qPp5RKo8L55C5oJE7)**
 
 ## ✨ Funcionalidades
 

@@ -3,7 +3,7 @@ import { AGENT_PROMPT, HELP, LANDING_URL, PACKAGE_SPEC, main, runChoice } from '
 
 describe('quick-start', () => {
   const ok = { status: 0, signal: null, error: undefined };
-  it.each(['linux', 'darwin', 'win32'] as const)('opens the hosted path on %s without installing anything', (platform) => {
+  it.each(['linux', 'darwin', 'win32'] as const)('opens the assistance form on %s without installing anything', (platform) => {
     const commands: string[] = [];
     const messages: string[] = [];
     expect(runChoice('1', { platform, log: (s) => messages.push(s), run: (cmd, args) => {
@@ -64,7 +64,8 @@ describe('quick-start', () => {
     expect(runChoice('6', { log: () => {}, run: () => { throw new Error('must not spawn'); } })).toBe(1);
   });
   it('documents all choices and supports help and explicit prompt mode', async () => {
-    expect(HELP).toContain('Autonomous agent (recommended)');
+    expect(HELP).toContain('Get help with your project (form)');
+    expect(LANDING_URL).toBe('https://forms.gle/qPp5RKo8L55C5oJE7');
     expect(await main(['--help'])).toBe(0);
     expect(await main(['--choice', '4'])).toBe(0);
     expect(await main(['--choice', '6'])).toBe(1);
