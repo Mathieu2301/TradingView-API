@@ -11,11 +11,12 @@ Get realtime market prices, indicator values and backtests from TradingView! �
 
 🌐 English · [Français](docs/README.fr.md) · [Español](docs/README.es.md) · [Português](docs/README.pt.md)
 
+> [!NOTE]
+> **Unofficial, independent project.** Not affiliated with, endorsed or sponsored by TradingView, Inc. TradingView is a trademark of TradingView, Inc. Use it with your own account and in line with [TradingView's Terms of Use](https://www.tradingview.com/policies/).
+
 ## 🟢 Need help with your project?
 
-🚀 **[Click here to get help with your project](https://molted.studio/dreams/ai-agent-for-tradingview-data?utm_source=github&utm_medium=readme&utm_campaign=tradingview-api&utm_content=need-help)**
-
-<a href="https://molted.studio/dreams/ai-agent-for-tradingview-data?utm_source=github&utm_medium=readme&utm_campaign=tradingview-api&utm_content=film"><img src="assets/readme-film.webp" alt="Film: a trader gets help from an AI agent that installs TradingView-API, backtests the setup and runs it on a demo account" width="100%"></a>
+🚀 **[Click here to get help with your project](https://forms.gle/qPp5RKo8L55C5oJE7)**
 
 ## ✨ Features
 

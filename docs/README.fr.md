@@ -11,11 +11,12 @@ Récupérez les prix en temps réel, les valeurs d’indicateurs et des backtest
 
 🌐 [English](../README.md) · Français · [Español](README.es.md) · [Português](README.pt.md)
 
+> [!NOTE]
+> **Projet non officiel et indépendant.** Il n’est ni affilié à TradingView, Inc., ni approuvé ou sponsorisé par elle. TradingView est une marque de TradingView, Inc. Utilisez-le avec votre propre compte et dans le respect des [conditions d’utilisation de TradingView](https://www.tradingview.com/policies/).
+
 ## 🟢 Besoin d’aide sur votre projet ?
 
-🚀 **[Cliquez ici pour obtenir de l’aide sur votre projet](https://molted.studio/fr/dreams/ai-agent-for-tradingview-data?utm_source=github&utm_medium=readme&utm_campaign=tradingview-api&utm_content=need-help)**
-
-<a href="https://molted.studio/fr/dreams/ai-agent-for-tradingview-data?utm_source=github&utm_medium=readme&utm_campaign=tradingview-api&utm_content=film"><img src="../assets/readme-film-fr.webp" alt="Film : un trader se fait aider par un agent IA qui installe TradingView-API, backteste sa stratégie et la fait tourner sur un compte démo" width="100%"></a>
+🚀 **[Cliquez ici pour obtenir de l’aide sur votre projet](https://forms.gle/qPp5RKo8L55C5oJE7)**
 
 ## ✨ Fonctionnalités
 

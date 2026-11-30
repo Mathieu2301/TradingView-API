@@ -8,8 +8,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-  schedule:
-  - cron: '0 0 * * *'
 
 jobs:
   # Deterministic checks: no network access to TradingView is needed.
@@ -54,9 +52,9 @@ jobs:
     # The smoke test imports the packed tarball under Node and Bun.
     - run: npm run smoke
 
-  # Talks to TradingView: nightly or manual only, never blocking.
+  # Talks to TradingView. Paused: run the live suite locally when needed.
   Live:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: false
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:

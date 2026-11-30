@@ -28,13 +28,13 @@ npx @mathieuc/tradingview
 
 Run it from your project directory with Node.js 20+. Choose a path:
 
-1. **Autonomous agent (recommended)** — opens the [TradingView-API page on molted.studio](https://molted.studio/dreams/ai-agent-for-tradingview-data?utm_source=github&utm_medium=docs&utm_campaign=tradingview-api). No local project setup.
+1. **Get help with your project** — opens a short [assistance form](https://forms.gle/qPp5RKo8L55C5oJE7). No local project setup.
 2. **Claude Code CLI** — starts your installed `claude` CLI here with a ready-to-use project prompt.
 3. **Codex CLI** — starts your installed `codex` CLI here with the same prompt.
 4. **Another local coding agent** — prints the prompt to paste into your agent.
 5. **Install the library only** — runs `npm install @mathieuc/tradingview` here, without generating files or starting an agent.
 
-Claude Code and Codex must already be installed and authenticated. Their normal permission prompts remain enabled. If launch fails, the prompt is printed for manual use. If no browser is available, the hosted link remains visible.
+Claude Code and Codex must already be installed and authenticated. Their normal permission prompts remain enabled. If launch fails, the prompt is printed for manual use. If no browser is available, the form link remains visible.
 
 Use `--choice 4` to print the prompt directly, or `--help` for usage. Non-interactive callers must pass `--choice`. To try the launcher from a checkout:
 
