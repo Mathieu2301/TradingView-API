@@ -1,5 +1,7 @@
 # tickwire
 
+<a href="https://github.com/Mathieu2301/tickwire"><img src="https://trendshift.io/api/badge/repositories/26416" alt="Mathieu2301/tickwire" width="250" height="55"/></a>
+
 **Open-source market data toolkit for TypeScript.** Real-time and historical prices from official, documented sources, with indicators and backtests that run on your own machine.
 
 > [!NOTE]
@@ -119,6 +121,10 @@ More in [`examples/`](examples).
 | `AlpacaProvider` | free Alpaca key (`APCA_API_KEY_ID`, `APCA_API_SECRET_KEY`) | US stocks, IEX feed on the free plan | trades, 1-minute bars |
 
 **Your use of each source is governed by that provider's terms, not by tickwire.** Most of them limit market data to personal, research or internal use, forbid redistributing it, and are not available in every country. tickwire hosts and redistributes no data, and is not affiliated with or endorsed by any provider. Read [docs/providers.md](docs/providers.md) for each provider's endpoints, rate limits and terms before you use it.
+
+## Use it with an agent
+
+tickwire returns plain typed objects and typed errors, so coding agents can use it without guesswork. The simplest way to try it without installing anything is to ask an agent on [molted.cloud](https://molted.cloud) to install it and run it for you, for example: "hourly BTC/USD candles from Coinbase for the last week, with RSI 14".
 
 ## Errors
 
