@@ -1,10 +1,10 @@
 # Positioning
 
-What tickwire is for, who uses it, and what it is not. This rests on a review of existing tools done on 2026-12-01 against GitHub, npm, PyPI and the official docs. Issue numbers point to each project's own GitHub repository.
+What TickWire is for, who uses it, and what it is not. This rests on a review of existing tools done on 2026-12-01 against GitHub, npm, PyPI and the official docs. Issue numbers point to each project's own GitHub repository.
 
 ## In one sentence
 
-tickwire is the market toolkit for **AI agents that have a computer**: the agent writes and runs TypeScript with it to fetch prices, watch markets around the clock, study a trader's history and apply that trader's strategy.
+TickWire is the market toolkit for **AI agents that have a computer**: the agent writes and runs TypeScript with it to fetch prices, watch markets around the clock, study a trader's history and apply that trader's strategy.
 
 ## Who it is for
 
@@ -18,7 +18,7 @@ tickwire is the market toolkit for **AI agents that have a computer**: the agent
 4. **Discipline.** Before an order, the agent checks it against the strategy and asks when the trade looks driven by emotion rather than by the plan.
 5. **Hands-off execution.** Only when the trader asks for it, the agent applies the learned rules while they sleep, within the risk limits they set.
 
-That product is an agent experience, not part of this library. tickwire is what makes the agent's job easy. Fully automated strategy research (algorithmic trading) also benefits from the same primitives, but it is not what drives the design.
+That product is an agent experience, not part of this library. TickWire is what makes the agent's job easy. Fully automated strategy research (algorithmic trading) also benefits from the same primitives, but it is not what drives the design.
 
 ## Why existing tools do not cover it
 
@@ -37,7 +37,7 @@ That product is an agent experience, not part of this library. tickwire is what 
   - None of them starts from a person's trade history.
 - **Agent tools for markets are thin API wrappers, mostly MCP servers.** They return unbounded arrays of raw data. An agent with a computer does better writing code against a good library, and keeping it running.
 
-## What tickwire provides
+## What TickWire provides
 
 1. **Series you can trust.**
    - Backfill switches to the live stream without a gap or an overlap.
@@ -65,11 +65,11 @@ That product is an agent experience, not part of this library. tickwire is what 
 
 ## Ambition
 
-tickwire aims to replace the stack an agent would otherwise patch together: CCXT for access, TA-Lib or a JS indicator package for maths, a backtester, and its own glue for caching, watching and journaling. It aims to be better on every step an agent assisting a trader actually takes. Coverage grows with official, documented broker and exchange APIs, starting with crypto and US equities. Futures and forex brokers come next, because many day traders trade there.
+TickWire aims to replace the stack an agent would otherwise patch together: CCXT for access, TA-Lib or a JS indicator package for maths, a backtester, and its own glue for caching, watching and journaling. It aims to be better on every step an agent assisting a trader actually takes. Coverage grows with official, documented broker and exchange APIs, starting with crypto and US equities. Futures and forex brokers come next, because many day traders trade there.
 
-## What tickwire is not
+## What TickWire is not
 
-- **Not a source of trading advice.** The agent applies the strategy its user taught it, within the limits its user set. tickwire ships no strategy and no signals.
+- **Not a source of trading advice.** The agent applies the strategy its user taught it, within the limits its user set. TickWire ships no strategy and no signals.
 - **Not a data redistributor.** Each user fetches their own data with their own access, under each provider's terms ([providers.md](providers.md)).
 - **Not a CCXT clone.** It does not chase venue count for its own sake.
 

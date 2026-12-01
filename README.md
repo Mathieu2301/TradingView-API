@@ -1,11 +1,11 @@
-# tickwire
+# TickWire
 
 <a href="https://github.com/Mathieu2301/tickwire"><img src="https://trendshift.io/api/badge/repositories/26416" alt="Mathieu2301/tickwire" width="250" height="55"/></a>
 
 **The market toolkit for AI agents that write code.** Candle series you can trust, with a local cache, watchers that run around the clock, indicators and backtests, all from official exchange and broker APIs and running on your own machine.
 
 > [!NOTE]
-> This repository was previously known as TradingView-API. The TradingView integration has been removed at TradingView's request, and tickwire does not access TradingView's services in any way. Previous versions are no longer distributed.
+> This repository was previously known as TradingView-API. The TradingView integration has been removed at TradingView's request, and TickWire does not access TradingView's services in any way. Previous versions are no longer distributed.
 
 - **Series you can trust:** history and live feed joined without gap or overlap, closed and forming candles told apart, gaps and duplicates detected, a local cache that only fetches what is new.
 - **Watchers:** a condition in plain TypeScript, checked on every candle, for as many instruments as you like; an event when it triggers.
@@ -15,8 +15,9 @@
 - **Local indicators and backtests:** SMA, EMA, RSI, MACD, Bollinger Bands, ATR and VWAP (incremental or batch), and an event-driven backtester with fees and slippage.
 - **Small:** ESM, typed, no runtime dependencies. Node 20+ or Bun (streams need Node 22+, Bun, or a `WebSocket` you pass in). A small `tickwire` command for quick lookups.
 
-> [!IMPORTANT]
-> tickwire 0.1 is not published on npm yet. Until then, install it from this repository: `npm install github:Mathieu2301/tickwire#v0.1` (built on install).
+```sh
+npm install tickwire   # or: bun add tickwire
+```
 
 ## Quick start
 
@@ -170,15 +171,15 @@ More in [`examples/`](examples).
 | `KrakenProvider` | no | crypto spot (latest 720 candles per timeframe) | trades, candles |
 | `AlpacaProvider` | free Alpaca key (`APCA_API_KEY_ID`, `APCA_API_SECRET_KEY`) | US stocks, IEX feed on the free plan | trades, 1-minute bars |
 
-**Your use of each source is governed by that provider's terms, not by tickwire.** Most of them limit market data to personal, research or internal use, forbid redistributing it, and are not available in every country. tickwire hosts and redistributes no data, and is not affiliated with or endorsed by any provider. Read [docs/providers.md](docs/providers.md) for each provider's endpoints, rate limits and terms before you use it.
+**Your use of each source is governed by that provider's terms, not by TickWire.** Most of them limit market data to personal, research or internal use, forbid redistributing it, and are not available in every country. TickWire hosts and redistributes no data, and is not affiliated with or endorsed by any provider. Read [docs/providers.md](docs/providers.md) for each provider's endpoints, rate limits and terms before you use it.
 
 ## Use it with an agent
 
-tickwire is built for agents that write and run code: plain TypeScript (Node or Bun), typed results, typed errors. [docs/agents.md](docs/agents.md) is a short guide written for them. To have an agent that learns your trading strategy and watches the markets for you around the clock, start from the [day trader agent dream on molted.studio](https://molted.studio/dreams/ai-agent-for-day-traders). See [docs/positioning.md](docs/positioning.md) for where the project is heading.
+TickWire is built for agents that write and run code: plain TypeScript (Node or Bun), typed results, typed errors. [docs/agents.md](docs/agents.md) is a short guide written for them. To have an agent that learns your trading strategy and watches the markets for you around the clock, start from the [day trader agent dream on molted.studio](https://molted.studio/dreams/ai-agent-for-day-traders). See [docs/positioning.md](docs/positioning.md) for where the project is heading.
 
 ## Errors
 
-Everything thrown by tickwire extends `TickwireError`:
+Everything thrown by TickWire extends `TickwireError`:
 
 | Error | When |
 |---|---|

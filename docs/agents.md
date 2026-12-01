@@ -1,6 +1,8 @@
-# tickwire for agents
+# TickWire for agents
 
-This guide is for AI agents that use tickwire on their own computer. Write short TypeScript scripts and run them with `bun script.ts`, or with Node 22+ (`node script.mjs`). Use `tickwire` on the command line for quick lookups.
+This guide is for AI agents that use TickWire on their own computer. Write short TypeScript scripts and run them with `bun script.ts`, or with Node 22+ (`node script.mjs`). Use `tickwire` on the command line for quick lookups.
+
+Install with `npm install tickwire` (or `bun add tickwire`); the `tickwire` command comes with it (`npx tickwire --help`).
 
 ## Rules
 

@@ -1,8 +1,8 @@
 # Providers
 
-tickwire only talks to official, documented market data APIs. It hosts nothing and redistributes no data:
+TickWire only talks to official, documented market data APIs. It hosts nothing and redistributes no data:
 each user's own machine connects directly to the provider, with that user's own access, and **each user is
-bound by the provider's terms**. tickwire is not affiliated with, endorsed or sponsored by any of the
+bound by the provider's terms**. TickWire is not affiliated with, endorsed or sponsored by any of the
 providers below; their names and marks belong to their owners.
 
 The summaries below were checked on 2026-12-01. They are not legal advice and terms change: read the
@@ -26,7 +26,7 @@ retries a ban, and reconnects WebSocket streams with exponential backoff. You ca
   `GET /api/v3/ticker/24hr`, weight 2) and `wss://stream.binance.com:9443/ws/<symbol>@trade` /
   `@kline_<interval>`. A market-data-only host, `https://data-api.binance.vision`, can be set with `baseUrl`.
 - **Limits:** 6 000 request weight per minute per IP. Over it, Binance answers 429, then 418 (IP ban from
-  2 minutes to 3 days) if requests continue. WebSocket connections last at most 24 hours (tickwire
+  2 minutes to 3 days) if requests continue. WebSocket connections last at most 24 hours (TickWire
   reconnects), 5 incoming messages per second, 300 connections per 5 minutes per IP.
 - **Terms:** [Binance Terms of Use](https://www.binance.com/en/terms) and the
   [list of prohibited countries](https://www.binance.com/en/legal/list-of-prohibited-countries).
@@ -45,7 +45,7 @@ retries a ban, and reconnects WebSocket streams with exponential backoff. You ca
   call; `/products/{id}/book?level=1`; `/products/{id}/ticker`) and `wss://ws-feed.exchange.coinbase.com`
   (`matches` and `heartbeat` channels, which need no authentication).
 - **Limits:** public REST endpoints, 10 requests per second per IP with bursts of 15. WebSocket: subscribe
-  within 5 seconds of connecting (tickwire does it on open).
+  within 5 seconds of connecting (TickWire does it on open).
 - **Terms:** the [Coinbase Market Data Terms of Use](https://www.coinbase.com/legal/market_data) cover all
   market data Coinbase makes available. Use is for your own or your organisation's **personal or research
   purposes**; the data may not be used to build an application for end users other than you, and may not
@@ -60,7 +60,7 @@ retries a ban, and reconnects WebSocket streams with exponential backoff. You ca
 - **Endpoints:** `https://api.kraken.com/0/public/OHLC` and `/0/public/Ticker`, and
   `wss://ws.kraken.com/v2` (`trade` and `ohlc` channels).
 - **History:** the OHLC endpoint only returns the 720 most recent candles of a timeframe, whatever the
-  requested start; tickwire never pretends otherwise (`capabilities.maxHistoryCandles`).
+  requested start; TickWire never pretends otherwise (`capabilities.maxHistoryCandles`).
 - **Limits:** about one public REST call per second per IP (and per pair for OHLC); errors
   `EAPI:Rate limit exceeded` become `RateLimitError`. About 150 WebSocket connection attempts per 10 minutes
   per IP, then a 10-minute ban: keep the default reconnection backoff.
