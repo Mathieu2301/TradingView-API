@@ -104,131 +104,181 @@ type Order = { side: 'buy' | 'sell'; quantity?: number };
 
 const EPS = 1e-12;
 
+interface Settings {
+  initialCash: number;
+  feeRate: number;
+  slippage: number;
+  closeAtEnd: boolean;
+}
+
+function settings(options: BacktestOptions): Settings {
+  const s = {
+    initialCash: options.initialCash ?? 10_000,
+    feeRate: options.feeRate ?? 0.001,
+    slippage: options.slippage ?? 0.0005,
+    closeAtEnd: options.closeAtEnd ?? true,
+  };
+  if (!(s.initialCash > 0)) throw new InvalidArgumentError('backtest: initialCash must be positive');
+  if (!(s.feeRate >= 0 && s.feeRate < 1)) throw new InvalidArgumentError('backtest: feeRate must be in [0, 1)');
+  if (!(s.slippage >= 0 && s.slippage < 1)) throw new InvalidArgumentError('backtest: slippage must be in [0, 1)');
+  return s;
+}
+
+function validateCandles(candles: readonly Candle[]): void {
+  for (let i = 0; i < candles.length; i++) {
+    const c = candles[i]!;
+    if (![c.time, c.open, c.high, c.low, c.close].every(Number.isFinite) || c.open <= 0 || c.close <= 0) {
+      throw new InvalidArgumentError(`backtest: invalid candle at index ${i}`);
+    }
+    if (i > 0 && c.time <= candles[i - 1]!.time) {
+      throw new InvalidArgumentError(`backtest: candles must be in strictly ascending time order (index ${i})`);
+    }
+  }
+}
+
+interface OpenTrade {
+  entryTime: number;
+  /** Units still held. */
+  qty: number;
+  /** Cost basis of the units still held, fees included. */
+  cost: number;
+  bought: number;
+  boughtValue: number;
+  sold: number;
+  soldValue: number;
+  realized: number;
+}
+
+/** Cash, position, fills and round trips of a long-only account. */
+class Account {
+  cash: number;
+  position = 0;
+  totalFees = 0;
+  readonly fills: Fill[] = [];
+  readonly trades: RoundTrip[] = [];
+  private open: OpenTrade | null = null;
+
+  constructor(private readonly s: Settings) {
+    this.cash = s.initialCash;
+  }
+
+  execute(order: Order, time: number, basePrice: number): void {
+    if (order.side === 'buy') this.buy(time, basePrice, order.quantity);
+    else this.sell(time, basePrice, order.quantity);
+  }
+
+  private buy(time: number, basePrice: number, quantity?: number): void {
+    const price = basePrice * (1 + this.s.slippage);
+    const affordable = this.cash / (price * (1 + this.s.feeRate));
+    const qty = Math.min(quantity ?? affordable, affordable);
+    if (!(qty > EPS)) return;
+    const notional = qty * price;
+    const fee = notional * this.s.feeRate;
+    this.cash = Math.max(0, this.cash - notional - fee);
+    this.position += qty;
+    this.totalFees += fee;
+    this.fills.push({ time, side: 'buy', quantity: qty, price, fee });
+    const open = (this.open ??= { entryTime: time, qty: 0, cost: 0, bought: 0, boughtValue: 0, sold: 0, soldValue: 0, realized: 0 });
+    open.qty += qty;
+    open.cost += notional + fee;
+    open.bought += qty;
+    open.boughtValue += notional;
+  }
+
+  private sell(time: number, basePrice: number, quantity?: number): void {
+    const open = this.open;
+    const qty = Math.min(quantity ?? this.position, this.position);
+    if (!(qty > EPS) || !open) return;
+    const price = basePrice * (1 - this.s.slippage);
+    const notional = qty * price;
+    const fee = notional * this.s.feeRate;
+    this.cash += notional - fee;
+    this.totalFees += fee;
+    this.fills.push({ time, side: 'sell', quantity: qty, price, fee });
+    const costShare = open.cost * (qty / open.qty);
+    open.realized += notional - fee - costShare;
+    open.cost -= costShare;
+    open.qty -= qty;
+    open.sold += qty;
+    open.soldValue += notional;
+    this.position -= qty;
+    if (this.position <= EPS * Math.max(1, open.bought)) this.closeTrade(open, time);
+  }
+
+  private closeTrade(open: OpenTrade, time: number): void {
+    this.position = 0;
+    const entryCost = open.boughtValue * (1 + this.s.feeRate);
+    this.trades.push({
+      entryTime: open.entryTime,
+      exitTime: time,
+      entryPrice: open.boughtValue / open.bought,
+      exitPrice: open.soldValue / open.sold,
+      quantity: open.bought,
+      pnl: open.realized,
+      return: entryCost > 0 ? open.realized / entryCost : 0,
+    });
+    this.open = null;
+  }
+}
+
+function order(side: Order['side'], quantity: number | undefined): Order {
+  if (quantity === undefined) return { side };
+  if (!(quantity > 0)) throw new InvalidArgumentError(`${side}: quantity must be positive`);
+  return { side, quantity };
+}
+
 /**
  * Event-driven backtest on candles, long only. The strategy runs after each candle closes;
  * its orders fill at the next candle's open, so it can never trade on prices it has not seen yet.
  */
 export function backtest(options: BacktestOptions): BacktestResult {
   const { candles, strategy } = options;
-  const initialCash = options.initialCash ?? 10_000;
-  const feeRate = options.feeRate ?? 0.001;
-  const slippage = options.slippage ?? 0.0005;
-  const closeAtEnd = options.closeAtEnd ?? true;
-  if (!(initialCash > 0)) throw new InvalidArgumentError('backtest: initialCash must be positive');
-  if (!(feeRate >= 0 && feeRate < 1)) throw new InvalidArgumentError('backtest: feeRate must be in [0, 1)');
-  if (!(slippage >= 0 && slippage < 1)) throw new InvalidArgumentError('backtest: slippage must be in [0, 1)');
-  for (let i = 0; i < candles.length; i++) {
-    const c = candles[i]!;
-    if (![c.time, c.open, c.high, c.low, c.close].every(Number.isFinite) || c.open <= 0 || c.close <= 0) {
-      throw new InvalidArgumentError(`backtest: invalid candle at index ${i}`);
-    }
-    if (i > 0 && c.time <= candles[i - 1]!.time) throw new InvalidArgumentError(`backtest: candles must be in strictly ascending time order (index ${i})`);
-  }
+  const s = settings(options);
+  validateCandles(candles);
 
-  let cash = initialCash;
-  let position = 0;
-  let pending: Order[] = [];
-  let totalFees = 0;
-  let exposed = 0;
-  const fills: Fill[] = [];
-  const trades: RoundTrip[] = [];
+  const account = new Account(s);
   const equity: EquityPoint[] = [];
-  let open: { entryTime: number; qty: number; cost: number; bought: number; boughtValue: number; sold: number; soldValue: number; realized: number } | null = null;
-
-  const execute = (order: Order, time: number, basePrice: number) => {
-    if (order.side === 'buy') {
-      const price = basePrice * (1 + slippage);
-      const affordable = cash / (price * (1 + feeRate));
-      const qty = Math.min(order.quantity ?? affordable, affordable);
-      if (!(qty > EPS)) return;
-      const notional = qty * price;
-      const fee = notional * feeRate;
-      cash = Math.max(0, cash - notional - fee);
-      position += qty;
-      totalFees += fee;
-      fills.push({ time, side: 'buy', quantity: qty, price, fee });
-      open ??= { entryTime: time, qty: 0, cost: 0, bought: 0, boughtValue: 0, sold: 0, soldValue: 0, realized: 0 };
-      open.qty += qty;
-      open.cost += notional + fee;
-      open.bought += qty;
-      open.boughtValue += notional;
-    } else {
-      const qty = Math.min(order.quantity ?? position, position);
-      if (!(qty > EPS) || !open) return;
-      const price = basePrice * (1 - slippage);
-      const notional = qty * price;
-      const fee = notional * feeRate;
-      cash += notional - fee;
-      totalFees += fee;
-      fills.push({ time, side: 'sell', quantity: qty, price, fee });
-      const costShare = open.cost * (qty / open.qty);
-      open.realized += notional - fee - costShare;
-      open.cost -= costShare;
-      open.qty -= qty;
-      open.sold += qty;
-      open.soldValue += notional;
-      position -= qty;
-      if (position <= EPS * Math.max(1, open.bought)) {
-        position = 0;
-        const entryCost = open.boughtValue * (1 + feeRate);
-        trades.push({
-          entryTime: open.entryTime,
-          exitTime: time,
-          entryPrice: open.boughtValue / open.bought,
-          exitPrice: open.soldValue / open.sold,
-          quantity: open.bought,
-          pnl: open.realized,
-          return: entryCost > 0 ? open.realized / entryCost : 0,
-        });
-        open = null;
-      }
-    }
-  };
+  let pending: Order[] = [];
+  let exposed = 0;
 
   for (let i = 0; i < candles.length; i++) {
     const candle = candles[i]!;
-    const orders = pending;
+    const due = pending;
     pending = [];
-    for (const order of orders) execute(order, candle.time, candle.open);
+    for (const o of due) account.execute(o, candle.time, candle.open);
 
-    const last = i === candles.length - 1;
-    const ctx: StrategyContext = {
+    strategy({
       candle,
       index: i,
-      position,
-      cash,
-      equity: cash + position * candle.close,
+      position: account.position,
+      cash: account.cash,
+      equity: account.cash + account.position * candle.close,
       lookback: (n) => candles.slice(Math.max(0, i + 1 - Math.max(0, Math.floor(n))), i + 1),
-      buy: (quantity) => {
-        if (quantity !== undefined && !(quantity > 0)) throw new InvalidArgumentError('buy: quantity must be positive');
-        pending.push(quantity === undefined ? { side: 'buy' } : { side: 'buy', quantity });
-      },
-      sell: (quantity) => {
-        if (quantity !== undefined && !(quantity > 0)) throw new InvalidArgumentError('sell: quantity must be positive');
-        pending.push(quantity === undefined ? { side: 'sell' } : { side: 'sell', quantity });
-      },
-    };
-    strategy(ctx);
+      buy: (quantity) => void pending.push(order('buy', quantity)),
+      sell: (quantity) => void pending.push(order('sell', quantity)),
+    });
 
-    if (last && closeAtEnd && position > 0) execute({ side: 'sell' }, candle.time, candle.close);
-    if (position > 0) exposed++;
-    equity.push({ time: candle.time, equity: cash + position * candle.close });
+    if (i === candles.length - 1 && s.closeAtEnd) account.execute({ side: 'sell' }, candle.time, candle.close);
+    if (account.position > 0) exposed++;
+    equity.push({ time: candle.time, equity: account.cash + account.position * candle.close });
   }
 
-  const finalEquity = equity.length > 0 ? equity[equity.length - 1]!.equity : initialCash;
+  const curve = [s.initialCash, ...equity.map((p) => p.equity)];
+  const finalEquity = curve[curve.length - 1]!;
+  const { trades } = account;
   return {
     metrics: {
-      initialCash,
+      initialCash: s.initialCash,
       finalEquity,
-      totalReturn: finalEquity / initialCash - 1,
-      maxDrawdown: maxDrawdown([initialCash, ...equity.map((p) => p.equity)]),
-      sharpe: sharpe([initialCash, ...equity.map((p) => p.equity)], options.periodsPerYear ?? inferPeriodsPerYear(candles)),
+      totalReturn: finalEquity / s.initialCash - 1,
+      maxDrawdown: maxDrawdown(curve),
+      sharpe: sharpe(curve, options.periodsPerYear ?? inferPeriodsPerYear(candles)),
       winRate: trades.length > 0 ? trades.filter((t) => t.pnl > 0).length / trades.length : 0,
       trades: trades.length,
-      totalFees,
+      totalFees: account.totalFees,
       exposure: candles.length > 0 ? exposed / candles.length : 0,
     },
-    fills,
+    fills: account.fills,
     trades,
     equity,
     unfilledOrders: pending.length,
