@@ -90,3 +90,25 @@ retries a ban, and reconnects WebSocket streams with exponential backoff. You ca
 A provider implements the `Provider` interface (`src/core/provider.ts`). Before adding one, check that it
 offers an official, documented API whose terms allow use through a client library, note those terms here,
 and record test fixtures from it with `scripts/record-fixtures.mjs` so that the test suite stays offline.
+
+## Trade history (the trader's own account)
+
+`importFills` and the per-venue importers read the trader's own executions with the trader's own key. Use a
+**read-only** key: TickWire never places orders or moves funds with it. Each endpoint below was checked against
+the venue's official API reference on 2026-12-01. The importers are tested against the documentation's examples,
+not yet against live accounts.
+
+| Venue | Endpoint | Auth | Paging | Key permission |
+|---|---|---|---|---|
+| Binance | `GET /api/v3/myTrades` (weight 20) | `X-MBX-APIKEY` + HMAC-SHA256 `signature` | by trade id (`fromId`), 1 000 per page, one symbol at a time | reading only |
+| Coinbase Exchange | `GET /fills` | `CB-ACCESS-KEY/SIGN/TIMESTAMP/PASSPHRASE` (HMAC-SHA256) | `after` cursor from `CB-AFTER`, one product at a time | view |
+| Kraken | `POST /0/private/TradesHistory` | `API-Key` + `API-Sign` (HMAC-SHA512 with a nonce) | `with_cursor` / `cursor.next`, 100 per page | Query closed orders & trades |
+| Alpaca | `GET /v2/account/activities/FILL` | `APCA-API-KEY-ID` / `APCA-API-SECRET-KEY` | `page_token`, 100 per page; `paper: true` for paper accounts | (keys are account-wide) |
+
+Notes:
+- Coinbase: these are Coinbase Exchange keys. Coinbase Advanced (retail) accounts can import their fills
+  from a CSV export instead.
+- Kraken: fees are reported in the quote currency.
+- Alpaca: fills carry no fee. Fees are separate activities, and crypto fees are posted at the end of the day.
+- The same terms as for market data apply: the data is for the trader's own use.
+

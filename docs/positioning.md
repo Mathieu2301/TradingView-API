@@ -73,19 +73,19 @@ TickWire aims to replace the stack an agent would otherwise patch together: CCXT
 - **Not a data redistributor.** Each user fetches their own data with their own access, under each provider's terms ([providers.md](providers.md)).
 - **Not a CCXT clone.** It does not chase venue count for its own sake.
 
-## Scope of v0.1 and next steps
+## Scope of v0.2 and next steps
 
-| Item | v0.1 | Next |
+| Item | Status | Next |
 |---|---|---|
 | Providers: Binance, Coinbase, Kraken, Alpaca (market data) | done | account and order endpoints behind the guard |
 | Indicators (SMA, EMA, RSI, MACD, Bollinger, ATR, VWAP) | done | checked against published reference values; more only when the feature extraction needs them |
 | Backtest (next-open fills, fees, slippage, metrics) | done | strategies replayed from a learned rule set |
 | Series: backfill + live + gap repair + local cache | done (`loadCandles`, `liveCandles`, `checkCandles`, `FileStore`) | |
 | Watchers (long-running conditions, events) | done (`watch`, `appendJsonl`, `postJson`) | |
-| Trade history import and context features | | second |
+| Trade history: fills from Binance, Coinbase, Kraken, Alpaca and CSV exports; round trips; market context at entry and exit; grouped stats and a chronological split | done in 0.2 (`importFills`, `fillsFromCsv`, `roundTrips`, `loadTripContext`, `groupBy`, `chronologicalSplit`) | importers checked against live accounts; more venues as traders bring them |
 | Agent guide in the package | done ([agents.md](agents.md)) | |
 | SVG charts, instrument search | | second |
-| Small CLI (candles, check, quote, cache) | done | |
+| Small CLI (candles, check, quote, cache, trades import) | done | |
 
 ## Risks
 

@@ -145,7 +145,20 @@ const { metrics, trades } = backtest({
 console.log(metrics); // totalReturn, maxDrawdown, sharpe, winRate, trades, totalFees, exposure…
 ```
 
-The strategy runs after each candle closes, and its orders fill at the **next** candle's open: a strategy cannot trade on a price it has not seen. `ctx.lookback(n)` returns past candles only. Positions are long only in 0.1.
+The strategy runs after each candle closes, and its orders fill at the **next** candle's open: a strategy cannot trade on a price it has not seen. `ctx.lookback(n)` returns past candles only. The backtest is long only.
+
+## Trade history
+
+```ts
+import { importFills, roundTrips, loadTripContext, groupBy } from 'tickwire';
+
+const fills = await importFills('kraken', { from: '1y' }); // the trader's read-only key, from the environment
+const { trips } = roundTrips(fills); // flat to long/short and back to flat, P&L net of fees
+const rich = await loadTripContext(trips, { timeframe: '1h' }); // trend, RSI, ATR %, distances, hour… at entry and exit
+console.table(groupBy(rich, 'context.entry.hour'));
+```
+
+CSV exports work too: `fillsFromCsv(text)`. The recipe in [agents.md](agents.md#learn-a-traders-strategy) goes further.
 
 More in [`examples/`](../examples).
 

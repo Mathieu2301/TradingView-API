@@ -31,6 +31,27 @@ export interface RequestOptions {
   headers?: Record<string, string>;
 }
 
+/** A request about to be sent; `sign` may add headers or change the URL and body (called again on each retry). */
+export interface PreparedRequest {
+  method: 'GET' | 'POST';
+  url: string;
+  body?: string;
+  headers: Record<string, string>;
+}
+
+export interface SendOptions extends RequestOptions {
+  method?: 'GET' | 'POST';
+  query?: Query;
+  body?: string;
+  /** Called before every attempt, so timestamps and nonces are fresh on retries. */
+  sign?: (request: PreparedRequest) => PreparedRequest | Promise<PreparedRequest>;
+}
+
+export interface SendResult<T> {
+  data: T;
+  headers: Headers;
+}
+
 /** Small JSON-over-HTTP client: rate limiting, timeouts, retries with backoff, typed errors. */
 export class HttpClient {
   private readonly options: Required<Omit<HttpClientOptions, 'mapError' | 'headers'>> &
@@ -57,18 +78,19 @@ export class HttpClient {
   }
 
   async get<T = unknown>(path: string, query: Query = {}, request: RequestOptions = {}): Promise<T> {
+    return (await this.send<T>(path, { ...request, query })).data;
+  }
+
+  /** Any method, optional per-attempt signing; returns the parsed body and the response headers. */
+  async send<T = unknown>(path: string, request: SendOptions = {}): Promise<SendResult<T>> {
     const { limiter, clock, retries } = this.options;
-    const url = this.url(path, query);
+    const url = this.url(path, request.query);
     for (let attempt = 0; ; attempt++) {
       await limiter.acquire(request.weight ?? 1, request.signal);
       try {
-        return (await this.once(url, request)) as T;
+        return (await this.once(await prepare(url, request), request.signal)) as SendResult<T>;
       } catch (error) {
-        const retryable =
-          error instanceof NetworkError ||
-          (error instanceof RateLimitError && error.retryAfterMs !== Infinity) ||
-          (error instanceof ProviderError && error.status !== undefined && error.status >= 500);
-        if (!retryable || attempt >= retries || request.signal?.aborted) throw error;
+        if (!isRetryable(error) || attempt >= retries || request.signal?.aborted) throw error;
         let delay = Math.min(250 * 2 ** attempt, 5_000);
         if (error instanceof RateLimitError) {
           delay = error.retryAfterMs ?? Math.max(delay, 1_000);
@@ -79,30 +101,31 @@ export class HttpClient {
     }
   }
 
-  private async once(url: string, request: RequestOptions): Promise<unknown> {
+  private async once(request: PreparedRequest, signal: AbortSignal | undefined): Promise<SendResult<unknown>> {
     const { provider, timeoutMs } = this.options;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error(`Timed out after ${timeoutMs} ms`)), timeoutMs);
-    const onAbort = () => controller.abort(request.signal?.reason);
-    request.signal?.addEventListener('abort', onAbort, { once: true });
+    const onAbort = () => controller.abort(signal?.reason);
+    signal?.addEventListener('abort', onAbort, { once: true });
     let response: Response;
     let text: string;
     try {
-      response = await this.options.fetch(url, {
-        method: 'GET',
+      response = await this.options.fetch(request.url, {
+        method: request.method,
         headers: { accept: 'application/json', ...this.options.headers, ...request.headers },
+        body: request.body,
         signal: controller.signal,
       });
       text = await response.text();
     } catch (error) {
-      if (request.signal?.aborted) throw request.signal.reason ?? error;
+      if (signal?.aborted) throw signal.reason ?? error;
       throw new NetworkError(`${provider}: request failed (${(error as Error).message ?? String(error)})`, {
         provider,
         cause: error,
       });
     } finally {
       clearTimeout(timer);
-      request.signal?.removeEventListener('abort', onAbort);
+      signal?.removeEventListener('abort', onAbort);
     }
 
     let body: unknown = text;
@@ -123,8 +146,26 @@ export class HttpClient {
         status: response.status,
       });
     }
-    return body;
+    return { data: body, headers: response.headers };
   }
+}
+
+async function prepare(url: string, request: SendOptions): Promise<PreparedRequest> {
+  const prepared: PreparedRequest = {
+    method: request.method ?? 'GET',
+    url,
+    headers: { ...request.headers },
+    ...(request.body !== undefined ? { body: request.body } : {}),
+  };
+  return request.sign ? request.sign(prepared) : prepared;
+}
+
+function isRetryable(error: unknown): boolean {
+  return (
+    error instanceof NetworkError ||
+    (error instanceof RateLimitError && error.retryAfterMs !== Infinity) ||
+    (error instanceof ProviderError && error.status !== undefined && error.status >= 500)
+  );
 }
 
 export function retryAfterMs(headers: Headers): number | undefined {

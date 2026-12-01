@@ -9,6 +9,10 @@ import { checkCandles } from './series/check.js';
 import { loadCandles } from './series/load.js';
 import { defaultCacheDir, FileStore } from './series/store.js';
 import { periodFloor } from './series/time.js';
+import { readFile } from 'node:fs/promises';
+import { fillsFromCsv, fillsToCsv } from './history/csv.js';
+import type { Fill } from './history/fill.js';
+import { importFills } from './history/import/index.js';
 
 const HELP = `tickwire: market data from the command line. Output is JSON on stdout; errors are JSON on stderr.
 
@@ -17,6 +21,7 @@ Usage:
   tickwire check   <provider> <instrument> <timeframe> [options]   gaps, duplicates and alignment
   tickwire quote   <provider> <instrument>
   tickwire cache   path | clear [<provider> <instrument> <timeframe>]
+  tickwire trades import <venue|file.csv> [--symbols BTC/USDT,ETH/USDT] [--since 1y] [--format json|jsonl|csv]
 
 Providers: binance, coinbase, kraken, alpaca (APCA_API_KEY_ID / APCA_API_SECRET_KEY).
 Instruments: BTC/USDT, ETH/USD, AAPL. Timeframes: 1m 5m 15m 1h 4h 1d 1w 1M.
@@ -30,10 +35,15 @@ Options for candles and check:
   --no-cache                fetch everything, keep nothing
   --cache-dir <dir>         default: $TICKWIRE_CACHE or ~/.cache/tickwire
 
+Trades import reads the trader's own read-only key from the environment: BINANCE_API_KEY/BINANCE_API_SECRET,
+COINBASE_API_KEY/COINBASE_API_SECRET/COINBASE_API_PASSPHRASE, KRAKEN_API_KEY/KRAKEN_API_SECRET, APCA_* (--paper).
+Binance and Coinbase need --symbols. A .csv path reads a venue export instead. Default output: a summary plus the fills.
+
 Examples:
   tickwire candles binance BTC/USDT 1h --since 7d
   tickwire candles alpaca AAPL 1d --since 1y --format csv
-  tickwire quote coinbase ETH/USD`;
+  tickwire quote coinbase ETH/USD
+  tickwire trades import kraken --since 1y --format csv > trades.csv`;
 
 function out(value: unknown) {
   process.stdout.write(JSON.stringify(value) + '\n');
@@ -137,11 +147,45 @@ async function cacheCommand(pos: string[], values: Values) {
   out({ cleared: true });
 }
 
+async function readFills(source: string, values: Values): Promise<{ fills: Fill[]; skipped: { line: number; reason: string }[] }> {
+  if (/\.(csv|tsv|txt)$/i.test(source)) return fillsFromCsv(await readFile(source, 'utf8'));
+  const symbols = typeof values.symbols === 'string' ? values.symbols.split(',').filter(Boolean) : undefined;
+  const fills = await importFills(source, {
+    ...(symbols ? { instruments: symbols } : {}),
+    ...(values.since !== undefined ? { from: values.since as string } : {}),
+    ...(values.to !== undefined ? { to: values.to as string } : {}),
+    ...(values.paper ? { paper: true } : {}),
+  });
+  return { fills, skipped: [] };
+}
+
+async function tradesCommand(pos: string[], values: Values) {
+  const [, sub, source] = args(pos, 3, 'trades import <venue|file.csv>');
+  if (sub !== 'import') throw new InvalidArgumentError('usage: tickwire trades import <venue|file.csv>');
+  const { fills, skipped } = await readFills(source!, values);
+  const format = values.format ?? 'json';
+  if (format === 'csv') return void process.stdout.write(fillsToCsv(fills));
+  if (format === 'jsonl') return fills.forEach(out);
+  if (format !== 'json') throw new InvalidArgumentError('--format must be json, jsonl or csv');
+  const byInstrument: Record<string, number> = {};
+  for (const f of fills) byInstrument[f.instrument.symbol] = (byInstrument[f.instrument.symbol] ?? 0) + 1;
+  out({
+    source,
+    count: fills.length,
+    first: fills[0] ? iso(fills[0].time) : null,
+    last: fills.length ? iso(fills[fills.length - 1]!.time) : null,
+    byInstrument,
+    skipped,
+    fills,
+  });
+}
+
 const COMMANDS: Record<string, (pos: string[], values: Values) => Promise<void>> = {
   candles: candlesCommand,
   check: checkCommand,
   quote: quoteCommand,
   cache: cacheCommand,
+  trades: tradesCommand,
 };
 
 async function main(argv: string[]) {
@@ -156,6 +200,8 @@ async function main(argv: string[]) {
       format: { type: 'string' },
       'no-cache': { type: 'boolean' },
       'cache-dir': { type: 'string' },
+      symbols: { type: 'string' },
+      paper: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
