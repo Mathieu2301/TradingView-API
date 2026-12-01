@@ -61,9 +61,55 @@ export {
   type BacktestMetrics,
   type BacktestOptions,
   type BacktestResult,
+  type BacktestFill,
+  type BacktestRoundTrip,
   type EquityPoint,
-  type Fill,
-  type RoundTrip,
   type Strategy,
   type StrategyContext,
 } from './backtest/backtest.js';
+
+export { assetName, parseVenueSymbol, sortFills, type Fill, type FillQuery, type VenueSymbolOptions } from './history/fill.js';
+export type { ImportOptions } from './history/import/common.js';
+export { binanceFills, binanceSignature, type BinanceFillsOptions } from './history/import/binance.js';
+export { coinbaseFills, coinbaseSignature, type CoinbaseFillsOptions } from './history/import/coinbase.js';
+export { krakenFills, krakenSignature, type KrakenFillsOptions } from './history/import/kraken.js';
+export { alpacaFills, type AlpacaFillsOptions } from './history/import/alpaca.js';
+export { importFills, type ImportFillsOptions } from './history/import/index.js';
+export { fillsFromCsv, fillsToCsv, parseAmount, parseCsv, type CsvImport, type CsvImportOptions, type CsvMapping } from './history/csv.js';
+export {
+  defaultFeeValue,
+  roundTrips,
+  type OpenPosition,
+  type RoundTrip,
+  type RoundTripOptions,
+  type RoundTripResult,
+  type TripFill,
+} from './history/round-trips.js';
+export {
+  addContext,
+  contextAt,
+  excursions,
+  loadTripContext,
+  localTime,
+  prepareSeries,
+  type CandleSource,
+  type ContextOptions,
+  type LoadContextOptions,
+  type MarketContext,
+  type PreparedSeries,
+  type TripContext,
+  type TripWithContext,
+} from './history/context.js';
+export {
+  bucket,
+  chronologicalSplit,
+  feature,
+  groupBy,
+  summarize,
+  type GroupByOptions,
+  type GroupKey,
+  type GroupStats,
+  type Split,
+  type StatsOptions,
+  type TradeStats,
+} from './history/summary.js';

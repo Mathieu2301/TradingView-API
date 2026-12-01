@@ -17,10 +17,15 @@ export interface Route {
 
 /** fetch stub: answers from fixtures, records every request, fails on an unexpected URL. */
 export function mockFetch(routes: Route[]) {
-  const calls: { url: string; headers: Record<string, string> }[] = [];
+  const calls: { url: string; headers: Record<string, string>; method: string; body?: string }[] = [];
   const queue = [...routes];
   const fetch: FetchLike = async (url, init) => {
-    calls.push({ url, headers: Object.fromEntries(new Headers(init?.headers).entries()) });
+    calls.push({
+      url,
+      headers: Object.fromEntries(new Headers(init?.headers).entries()),
+      method: init?.method ?? 'GET',
+      ...(typeof init?.body === 'string' ? { body: init.body } : {}),
+    });
     const i = queue.findIndex((r) => (typeof r.match === 'string' ? url.includes(r.match) : r.match.test(url)));
     if (i < 0) throw new Error(`unexpected request ${url}`);
     const route = queue[i]!;

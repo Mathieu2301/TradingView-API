@@ -15,6 +15,7 @@ Market prices, alerts and backtests for your trading, from official exchange and
 - ✅ Alerts that watch dozens of markets around the clock
 - ✅ Indicators: RSI, MACD, moving averages, Bollinger Bands, ATR, VWAP
 - ✅ Backtests with fees and slippage
+- ✅ Your trade history: import, round trips and the market context of every entry
 - ✅ Crypto (Binance, Coinbase, Kraken) and US stocks (Alpaca)
 - ✅ Official APIs only, with your own access
 - ✅ Made for AI agents that write code

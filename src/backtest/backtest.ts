@@ -43,7 +43,7 @@ export interface BacktestOptions {
   closeAtEnd?: boolean;
 }
 
-export interface Fill {
+export interface BacktestFill {
   time: number;
   side: 'buy' | 'sell';
   quantity: number;
@@ -53,7 +53,7 @@ export interface Fill {
 }
 
 /** A round trip: from a flat position to a long position and back to flat. */
-export interface RoundTrip {
+export interface BacktestRoundTrip {
   entryTime: number;
   exitTime: number;
   /** Average entry price (slippage included). */
@@ -92,8 +92,8 @@ export interface BacktestMetrics {
 
 export interface BacktestResult {
   metrics: BacktestMetrics;
-  fills: Fill[];
-  trades: RoundTrip[];
+  fills: BacktestFill[];
+  trades: BacktestRoundTrip[];
   /** Equity at each candle close (after that candle's fills). */
   equity: EquityPoint[];
   /** Orders placed on the last candle, which had no next candle to fill on. */
@@ -154,8 +154,8 @@ class Account {
   cash: number;
   position = 0;
   totalFees = 0;
-  readonly fills: Fill[] = [];
-  readonly trades: RoundTrip[] = [];
+  readonly fills: BacktestFill[] = [];
+  readonly trades: BacktestRoundTrip[] = [];
   private open: OpenTrade | null = null;
 
   constructor(private readonly s: Settings) {
