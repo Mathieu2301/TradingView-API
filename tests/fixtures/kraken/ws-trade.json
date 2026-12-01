@@ -1,0 +1,414 @@
+[
+ {
+  "channel": "status",
+  "type": "update",
+  "data": [
+   {
+    "version": "2.0.10",
+    "system": "online",
+    "api_version": "v2",
+    "connection_id": 12065665736982518000,
+    "upcoming_maintenance": [],
+    "emergency": []
+   }
+  ]
+ },
+ {
+  "method": "subscribe",
+  "result": {
+   "channel": "trade",
+   "snapshot": false,
+   "symbol": "BTC/USD"
+  },
+  "success": true,
+  "time_in": "2026-12-01T16:05:18.394886Z",
+  "time_out": "2026-12-01T16:05:18.394936Z"
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61021.4,
+    "qty": 0.00061454,
+    "ord_type": "limit",
+    "trade_id": 118866271,
+    "timestamp": "2026-12-01T16:05:18.496154Z"
+   }
+  ]
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "buy",
+    "price": 61025.3,
+    "qty": 0.02456962,
+    "ord_type": "limit",
+    "trade_id": 118866272,
+    "timestamp": "2026-12-01T16:05:18.532793Z"
+   }
+  ]
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61022.9,
+    "qty": 0.00061453,
+    "ord_type": "limit",
+    "trade_id": 118866273,
+    "timestamp": "2026-12-01T16:05:20.608974Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61022.9,
+    "qty": 0.00009947,
+    "ord_type": "limit",
+    "trade_id": 118866274,
+    "timestamp": "2026-12-01T16:05:20.608974Z"
+   }
+  ]
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61022.9,
+    "qty": 5.3e-7,
+    "ord_type": "limit",
+    "trade_id": 118866275,
+    "timestamp": "2026-12-01T16:05:20.757290Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61022.9,
+    "qty": 0.00061453,
+    "ord_type": "limit",
+    "trade_id": 118866276,
+    "timestamp": "2026-12-01T16:05:20.757290Z"
+   }
+  ]
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61019,
+    "qty": 0.0002,
+    "ord_type": "limit",
+    "trade_id": 118866277,
+    "timestamp": "2026-12-01T16:05:20.960914Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61019,
+    "qty": 0.000614,
+    "ord_type": "limit",
+    "trade_id": 118866278,
+    "timestamp": "2026-12-01T16:05:20.960914Z"
+   }
+  ]
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61019,
+    "qty": 5.7e-7,
+    "ord_type": "limit",
+    "trade_id": 118866279,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61018.5,
+    "qty": 0.00006,
+    "ord_type": "limit",
+    "trade_id": 118866280,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61015.5,
+    "qty": 0.00006,
+    "ord_type": "limit",
+    "trade_id": 118866281,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61015.4,
+    "qty": 0.0002,
+    "ord_type": "limit",
+    "trade_id": 118866282,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61015.3,
+    "qty": 0.0002,
+    "ord_type": "limit",
+    "trade_id": 118866283,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61014,
+    "qty": 0.0002,
+    "ord_type": "limit",
+    "trade_id": 118866284,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61013.2,
+    "qty": 0.0003,
+    "ord_type": "limit",
+    "trade_id": 118866285,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61012.5,
+    "qty": 0.00006,
+    "ord_type": "limit",
+    "trade_id": 118866286,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61010.5,
+    "qty": 0.0002,
+    "ord_type": "limit",
+    "trade_id": 118866287,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61010.4,
+    "qty": 0.0002,
+    "ord_type": "limit",
+    "trade_id": 118866288,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61010.3,
+    "qty": 0.0002,
+    "ord_type": "limit",
+    "trade_id": 118866289,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61009.4,
+    "qty": 0.00006,
+    "ord_type": "limit",
+    "trade_id": 118866290,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61005.3,
+    "qty": 0.00159409,
+    "ord_type": "limit",
+    "trade_id": 118866291,
+    "timestamp": "2026-12-01T16:05:21.210148Z"
+   }
+  ]
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "buy",
+    "price": 61009.9,
+    "qty": 0.00061466,
+    "ord_type": "limit",
+    "trade_id": 118866292,
+    "timestamp": "2026-12-01T16:05:25.997335Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "buy",
+    "price": 61009.9,
+    "qty": 0.0001,
+    "ord_type": "limit",
+    "trade_id": 118866293,
+    "timestamp": "2026-12-01T16:05:25.997335Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "buy",
+    "price": 61009.9,
+    "qty": 0.00095903,
+    "ord_type": "limit",
+    "trade_id": 118866294,
+    "timestamp": "2026-12-01T16:05:25.997335Z"
+   }
+  ]
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61009.8,
+    "qty": 0.00061466,
+    "ord_type": "limit",
+    "trade_id": 118866295,
+    "timestamp": "2026-12-01T16:05:26.786282Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61009.8,
+    "qty": 0.00009934,
+    "ord_type": "limit",
+    "trade_id": 118866296,
+    "timestamp": "2026-12-01T16:05:26.786282Z"
+   }
+  ]
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61009.8,
+    "qty": 6.6e-7,
+    "ord_type": "limit",
+    "trade_id": 118866297,
+    "timestamp": "2026-12-01T16:05:26.920228Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61009.8,
+    "qty": 0.00061466,
+    "ord_type": "limit",
+    "trade_id": 118866298,
+    "timestamp": "2026-12-01T16:05:26.920228Z"
+   }
+  ]
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61002.7,
+    "qty": 0.00061474,
+    "ord_type": "limit",
+    "trade_id": 118866299,
+    "timestamp": "2026-12-01T16:05:27.229358Z"
+   }
+  ]
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "buy",
+    "price": 61009.5,
+    "qty": 0.00077113,
+    "ord_type": "limit",
+    "trade_id": 118866300,
+    "timestamp": "2026-12-01T16:05:27.783198Z"
+   }
+  ]
+ },
+ {
+  "channel": "trade",
+  "type": "update",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61009.4,
+    "qty": 0.00061466,
+    "ord_type": "limit",
+    "trade_id": 118866301,
+    "timestamp": "2026-12-01T16:05:27.798151Z"
+   },
+   {
+    "symbol": "BTC/USD",
+    "side": "sell",
+    "price": 61009.4,
+    "qty": 0.00204634,
+    "ord_type": "limit",
+    "trade_id": 118866302,
+    "timestamp": "2026-12-01T16:05:27.798151Z"
+   }
+  ]
+ }
+]

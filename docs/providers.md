@@ -1,0 +1,92 @@
+# Providers
+
+TickWire only talks to official, documented market data APIs. It hosts nothing and redistributes no data:
+each user's own machine connects directly to the provider, with that user's own access, and **each user is
+bound by the provider's terms**. TickWire is not affiliated with, endorsed or sponsored by any of the
+providers below; their names and marks belong to their owners.
+
+The summaries below were checked on 2026-12-01. They are not legal advice and terms change: read the
+linked documents yourself before using a provider, and in particular before building anything that other
+people will use.
+
+| Provider | Key | Assets | `getCandles` timeframes | Streams | Client-side default budget |
+|---|---|---|---|---|---|
+| `BinanceProvider` | none | crypto spot | 1s 1m 3m 5m 15m 30m 1h 2h 4h 6h 8h 12h 1d 3d 1w 1M | trades, klines | 3 000 weight/min (Binance allows 6 000) |
+| `CoinbaseProvider` | none | crypto spot | 1m 5m 15m 1h 6h 1d | trades; candles built locally from trades | 8 req/s (Coinbase allows 10, burst 15) |
+| `KrakenProvider` | none | crypto spot | 1m 5m 15m 30m 1h 4h 1d 1w 15d (latest 720 only) | trades, OHLC | 1 req/s, burst 3 |
+| `AlpacaProvider` | free Alpaca key | US stocks | 1-59m, 1-23h, 1d, 1w, 1/2/3/4/6/12M | trades, 1-minute bars | 180 req/min (free plan allows 200) |
+
+Every provider retries network errors, 5xx and 429 answers with backoff (honouring `Retry-After`), never
+retries a ban, and reconnects WebSocket streams with exponential backoff. You can lower the budgets with the
+`rateLimit` option; do not raise them above the provider's documented limits.
+
+## Binance
+
+- **Endpoints:** `https://api.binance.com` (`GET /api/v3/klines`, weight 2, up to 1 000 candles per call;
+  `GET /api/v3/ticker/24hr`, weight 2) and `wss://stream.binance.com:9443/ws/<symbol>@trade` /
+  `@kline_<interval>`. A market-data-only host, `https://data-api.binance.vision`, can be set with `baseUrl`.
+- **Limits:** 6 000 request weight per minute per IP. Over it, Binance answers 429, then 418 (IP ban from
+  2 minutes to 3 days) if requests continue. WebSocket connections last at most 24 hours (TickWire
+  reconnects), 5 incoming messages per second, 300 connections per 5 minutes per IP.
+- **Terms:** [Binance Terms of Use](https://www.binance.com/en/terms) and the
+  [list of prohibited countries](https://www.binance.com/en/legal/list-of-prohibited-countries).
+  The licence covers non-commercial personal or internal business use. Commercial uses of Binance market
+  data (trading services, data feeds, apps that profit from the data) need Binance's written consent.
+  Persons in or tied to the United States, and residents of Canada and the Netherlands, among others,
+  are not eligible, and using a VPN to get around this is forbidden. Binance.US is a separate company with
+  its own terms; its endpoints can be set with `baseUrl` and `wsUrl` if you are eligible there.
+  The `data-api.binance.vision` host may also fall under the
+  [Binance Vision terms](https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf) (CC BY-NC-SA 4.0).
+- **API docs:** <https://developers.binance.com/docs/binance-spot-api-docs>
+
+## Coinbase Exchange
+
+- **Endpoints:** `https://api.exchange.coinbase.com` (`/products/{id}/candles`, at most 300 candles per
+  call; `/products/{id}/book?level=1`; `/products/{id}/ticker`) and `wss://ws-feed.exchange.coinbase.com`
+  (`matches` and `heartbeat` channels, which need no authentication).
+- **Limits:** public REST endpoints, 10 requests per second per IP with bursts of 15. WebSocket: subscribe
+  within 5 seconds of connecting (TickWire does it on open).
+- **Terms:** the [Coinbase Market Data Terms of Use](https://www.coinbase.com/legal/market_data) cover all
+  market data Coinbase makes available. Use is for your own or your organisation's **personal or research
+  purposes**; the data may not be used to build an application for end users other than you, and may not
+  be redistributed, displayed or disseminated outside your organisation, used as a benchmark, or used to
+  train AI models, without Coinbase's written consent. The
+  [Developer Platform terms](https://www.coinbase.com/legal/developer-platform/terms-of-service) also apply
+  to its developer tools.
+- **API docs:** <https://docs.cdp.coinbase.com/exchange/>
+
+## Kraken
+
+- **Endpoints:** `https://api.kraken.com/0/public/OHLC` and `/0/public/Ticker`, and
+  `wss://ws.kraken.com/v2` (`trade` and `ohlc` channels).
+- **History:** the OHLC endpoint only returns the 720 most recent candles of a timeframe, whatever the
+  requested start; TickWire never pretends otherwise (`capabilities.maxHistoryCandles`).
+- **Limits:** about one public REST call per second per IP (and per pair for OHLC); errors
+  `EAPI:Rate limit exceeded` become `RateLimitError`. About 150 WebSocket connection attempts per 10 minutes
+  per IP, then a 10-minute ban: keep the default reconnection backoff.
+- **Terms:** the [Kraken Terms of Service](https://www.kraken.com/legal/global-terms) allow use of Kraken's
+  content only for your own benefit, forbid redistribution and commercial exploitation, and their section 9
+  forbids developing third-party applications that interact with Kraken's content without Kraken's prior
+  written consent. Read it before using this provider. Kraken does not serve some countries and US states
+  (see its [geographic restrictions](https://support.kraken.com/articles/360001368823-geographic-restrictions)).
+- **API docs:** <https://docs.kraken.com/api-reference/>
+
+## Alpaca
+
+- **Access:** create an Alpaca account, generate API keys, and set `APCA_API_KEY_ID` and
+  `APCA_API_SECRET_KEY` (or pass `keyId` and `secretKey`). Keys are only sent to Alpaca.
+- **Endpoints:** `https://data.alpaca.markets/v2/stocks/{symbol}/bars` (paged with `next_page_token`) and
+  `/snapshot`, and `wss://stream.data.alpaca.markets/v2/iex` (or `/sip` with `feed: 'sip'` on a paid plan).
+- **Limits (free plan):** IEX feed only for real time, 200 historical calls per minute, 30 streamed symbols,
+  and usually a single stream connection per account (a second one fails with error 406). Full-market (SIP)
+  history is only available for data older than 15 minutes without a subscription.
+- **Terms:** [Alpaca Terms and Conditions](https://files.alpaca.markets/disclosures/library/TermsAndConditions.pdf):
+  personal, non-commercial use; making the service available to others through your own application
+  requires 30 days' written notice to Alpaca; Alpaca data may not be redistributed.
+- **API docs:** <https://docs.alpaca.markets/docs/about-market-data-api>
+
+## Adding a provider
+
+A provider implements the `Provider` interface (`src/core/provider.ts`). Before adding one, check that it
+offers an official, documented API whose terms allow use through a client library, note those terms here,
+and record test fixtures from it with `scripts/record-fixtures.mjs` so that the test suite stays offline.

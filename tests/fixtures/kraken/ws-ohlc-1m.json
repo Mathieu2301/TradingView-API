@@ -1,0 +1,172 @@
+[
+ {
+  "channel": "status",
+  "type": "update",
+  "data": [
+   {
+    "version": "2.0.10",
+    "system": "online",
+    "api_version": "v2",
+    "connection_id": 17303962505586150000,
+    "upcoming_maintenance": [],
+    "emergency": []
+   }
+  ]
+ },
+ {
+  "method": "subscribe",
+  "result": {
+   "channel": "ohlc",
+   "interval": 1,
+   "snapshot": false,
+   "symbol": "BTC/USD",
+   "warnings": [
+    "timestamp is deprecated, use interval_begin"
+   ]
+  },
+  "success": true,
+  "time_in": "2026-12-01T16:05:28.081244Z",
+  "time_out": "2026-12-01T16:05:28.081299Z"
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "ohlc",
+  "type": "update",
+  "timestamp": "2026-12-01T16:05:29.298703526Z",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "open": 61035.5,
+    "high": 61047.7,
+    "low": 61002.7,
+    "close": 61006.8,
+    "trades": 84,
+    "volume": 1.13560017,
+    "vwap": 61037.7,
+    "interval_begin": "2026-12-01T16:05:00.000000000Z",
+    "interval": 1,
+    "timestamp": "2026-12-01T16:06:00.000000Z"
+   }
+  ]
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "ohlc",
+  "type": "update",
+  "timestamp": "2026-12-01T16:05:31.319392488Z",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "open": 61035.5,
+    "high": 61047.7,
+    "low": 61002.7,
+    "close": 61006.9,
+    "trades": 85,
+    "volume": 1.13621486,
+    "vwap": 61037.7,
+    "interval_begin": "2026-12-01T16:05:00.000000000Z",
+    "interval": 1,
+    "timestamp": "2026-12-01T16:06:00.000000Z"
+   }
+  ]
+ },
+ {
+  "channel": "ohlc",
+  "type": "update",
+  "timestamp": "2026-12-01T16:05:31.327016594Z",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "open": 61035.5,
+    "high": 61047.7,
+    "low": 61002.7,
+    "close": 61020.4,
+    "trades": 90,
+    "volume": 1.14052367,
+    "vwap": 61037.6,
+    "interval_begin": "2026-12-01T16:05:00.000000000Z",
+    "interval": 1,
+    "timestamp": "2026-12-01T16:06:00.000000Z"
+   }
+  ]
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "ohlc",
+  "type": "update",
+  "timestamp": "2026-12-01T16:05:32.673716964Z",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "open": 61035.5,
+    "high": 61047.7,
+    "low": 61002.7,
+    "close": 61024.4,
+    "trades": 91,
+    "volume": 1.14213488,
+    "vwap": 61037.6,
+    "interval_begin": "2026-12-01T16:05:00.000000000Z",
+    "interval": 1,
+    "timestamp": "2026-12-01T16:06:00.000000Z"
+   }
+  ]
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "ohlc",
+  "type": "update",
+  "timestamp": "2026-12-01T16:05:34.289556238Z",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "open": 61035.5,
+    "high": 61047.7,
+    "low": 61002.7,
+    "close": 61024.5,
+    "trades": 93,
+    "volume": 1.14280939,
+    "vwap": 61037.6,
+    "interval_begin": "2026-12-01T16:05:00.000000000Z",
+    "interval": 1,
+    "timestamp": "2026-12-01T16:06:00.000000Z"
+   }
+  ]
+ },
+ {
+  "channel": "heartbeat"
+ },
+ {
+  "channel": "ohlc",
+  "type": "update",
+  "timestamp": "2026-12-01T16:05:35.448463494Z",
+  "data": [
+   {
+    "symbol": "BTC/USD",
+    "open": 61035.5,
+    "high": 61047.7,
+    "low": 61002.7,
+    "close": 61035,
+    "trades": 94,
+    "volume": 1.1428482,
+    "vwap": 61037.6,
+    "interval_begin": "2026-12-01T16:05:00.000000000Z",
+    "interval": 1,
+    "timestamp": "2026-12-01T16:06:00.000000Z"
+   }
+  ]
+ }
+]
