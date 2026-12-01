@@ -124,7 +124,7 @@ More in [`examples/`](examples).
 
 ## Use it with an agent
 
-tickwire returns plain typed objects and typed errors, so coding agents can use it without guesswork. The simplest way to try it without installing anything is to ask an agent on [molted.cloud](https://molted.cloud) to install it and run it for you, for example: "hourly BTC/USD candles from Coinbase for the last week, with RSI 14".
+tickwire is built for agents that write and run code: plain TypeScript (Node or Bun), typed results, typed errors. To have an agent watch the markets for you around the clock with it, start from the [trading agent dream on molted.studio](https://molted.studio/dreams/ai-agent-for-trading-data). See [docs/positioning.md](docs/positioning.md) for where the project is heading.
 
 ## Errors
 

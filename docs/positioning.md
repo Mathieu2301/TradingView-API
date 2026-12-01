@@ -1,91 +1,93 @@
 # Positioning
 
-What tickwire is for, what it is not, and what v0.1 keeps. Based on a review of existing tools on 2026-12-01 (GitHub, npm, PyPI and official docs). Issue numbers refer to each project's own GitHub repository.
+What tickwire is for, who uses it, and what it is not. This rests on a review of existing tools done on 2026-12-01 against GitHub, npm, PyPI and the official docs. Issue numbers point to each project's own GitHub repository.
 
-## The short version
+## In one sentence
 
-tickwire should not try to be another exchange connector. [CCXT](https://github.com/ccxt/ccxt) already covers 100+ exchanges with a funded team, near-daily releases and now an official MCP server. A four-venue copy of it would only be worse.
+tickwire is the market toolkit for **AI agents that have a computer**: the agent writes and runs TypeScript with it to fetch prices, watch markets around the clock, study a trader's history and apply that trader's strategy.
 
-tickwire does three things that existing tools leave to the user:
+## Who it is for
 
-1. **Candle series you can trust.** Today you get API calls and have to assemble the series yourself.
-2. **Market data and backtests an agent can use safely and reproducibly.**
-3. **Crypto and US equities behind one small typed API, with zero dependencies.**
+**The main user is an agent, not a developer.** That agent runs all the time on its own machine and works for one trader. It writes short scripts (Node or Bun, TypeScript runs as is) and keeps them running. The trader gives it a direction rather than a specification, often as a chart screenshot, a voice note or a one-line message.
 
-## The gaps
+**The case we build for first: AI-assisted manual trading.** A discretionary trader has a strategy and spends hours watching screens for setups. Their agent takes over the watching and keeps them to their own rules:
 
-### 1. Candle series you can trust
+1. **Onboarding.** The agent asks about the trader's experience and preferences.
+2. **Learning the strategy.** It imports the trader's history, often hundreds or thousands of trades. It puts every entry and exit back in its market context and suggests the patterns it sees as questions ("you mostly enter on a breakout after 10:00, is that deliberate?"). The trader confirms or corrects, and the strategy is learned through conversation.
+3. **Smart alerts.** The agent turns the strategy into watchers that run 24/7 and wake it only when a setup forms.
+4. **Discipline.** Before an order, the agent checks it against the strategy and asks when the trade looks driven by emotion rather than by the plan.
+5. **Hands-off execution.** Only when the trader asks for it, the agent applies the learned rules while they sleep, within the risk limits they set.
 
-Every tool returns candles one request at a time and leaves the rest to you:
-- joining history to the live stream;
-- telling a forming candle from a closed one;
-- finding gaps and duplicates;
-- not downloading the same months twice.
+That product is an agent experience, not part of this library. tickwire is what makes the agent's job easy. Fully automated strategy research (algorithmic trading) also benefits from the same primitives, but it is not what drives the design.
 
-These are the bugs people keep reporting:
+## Why existing tools do not cover it
 
-- CCXT: last candle missing or stale (ccxt#24007), pagination failing for one market type only (ccxt#23194), duplicated rows on continuous fetch (ccxt#4277), and a gap between history and the live stream left to the user (ccxt#25699).
-- Backtest engines hit the same problem from the other side: invalid bar timestamps in NautilusTrader (#2664), and freqtrade ships dedicated look-ahead checks because the issue keeps coming back.
-- None of the MCP servers we looked at (ccxt-mcp, alpaca-mcp-server, community Binance ones) caches candles.
+- **Exchange connectors give you API calls, not series you can trust.** [CCXT](https://github.com/ccxt/ccxt) covers 100+ exchanges, but known bugs show what it leaves to you:
+  - Candles go wrong per exchange: the last candle is missing or stale (ccxt#24007), and pagination fails for one market type only (ccxt#23194).
+  - Data comes back duplicated (ccxt#4277).
+  - Joining the history to the live stream is up to you (ccxt#25699).
+  - Its Alpaca support is crypto only.
+- **Indicator libraries are catalogues, not watchers.**
+  - technicalindicators has not had a release since 2020, and its users report wrong values (#249, #220).
+  - trading-signals is good and streaming-first. It has no crypto exchanges, though, and nothing to watch markets or to study a trader's own trades.
+- **Backtesters test strategies written as code by quants.**
+  - backtrader is unmaintained.
+  - vectorbt is moving to a paid version.
+  - freqtrade, NautilusTrader and Lean are heavy.
+  - None of them starts from a person's trade history.
+- **Agent tools for markets are thin API wrappers, mostly MCP servers.** They return unbounded arrays of raw data. An agent with a computer does better writing code against a good library, and keeping it running.
 
-**What tickwire does:**
+## What tickwire provides
 
-- A `Series` that backfills, then switches to live without a gap or overlap.
-- Every candle carries an explicit `closed` flag; tickwire already has it.
-- It detects and repairs gaps and duplicates, and reports what it could not repair.
-- It keeps an incremental local cache: append-only files that resume where they stopped.
-- It can export to plain files (JSONL/CSV) that DuckDB or Polars can query; tickwire does not embed either.
+1. **Series you can trust.**
+   - Backfill switches to the live stream without a gap or an overlap.
+   - Each candle says explicitly whether it is still forming or closed.
+   - Gaps and duplicates are found, repaired, and the rest is reported.
+   - A local cache resumes where it stopped, so the agent never downloads the same months twice.
+2. **Watchers.** Conditions written in plain TypeScript (for example "RSI 14 under 30 on ETH 1h and a break of yesterday's low") run as long-lived background processes. They use almost no resources and emit an event when they trigger. That is how an agent watches dozens of setups around the clock and only wakes up when something happens.
+3. **Trade history analysis.**
+   - Imports fills from brokers and exchanges, or from CSV exports.
+   - Rebuilds round trips.
+   - Records the market context at every entry and exit: trend, volatility, distance to recent highs and lows, time of day, indicator values.
+   - Gives the agent comparable features to form hypotheses about the trader's strategy, and to check them on enough trades to mean something.
+4. **Replay and backtest of a learned strategy.** Strategies only see closed candles, and orders fill at the next open, so look-ahead is impossible. The same data and rules always give the same result.
+5. **Accounts and guarded execution.**
+   - Reads positions, orders and balances through each broker's official API.
+   - Places orders only through a guard: per-trade and per-day loss limits, a maximum size and a kill switch, all set by the trader.
+6. **Show, don't dump.** Compact summaries and charts rendered as SVG with no dependencies, so the agent can answer a screenshot with a chart.
+7. **Forgiving inputs.** Instrument search ("eth" finds the right symbol on each provider), lenient timeframes and natural time ranges, because the trader speaks loosely and the agent translates.
 
-### 2. Built for agents: bounded, reproducible, no look-ahead
+### Interface choice
 
-Agent tools for market data today are thin wrappers around the exchange API. They return raw, unbounded candle arrays, which are expensive in tokens. Nothing is cached or computed, and the same question can give a different answer an hour later. The proposal closest to ours is a backtest MCP server in trading-signals (typedtrader#1275); it is still open, not shipped. That issue makes the point well: computing an RSI is something an agent can already do, but evaluating a strategy over history is not.
+- **Code first.** The library is the product. It ships with a guide written for agents, inside the package, with short runnable recipes.
+- **A small command-line tool, only where code is clumsy.** It covers one-shot lookups, cache management and starting or stopping watchers. Everything else is a few lines of TypeScript run by Node or Bun.
+- **No MCP server.** Agents with a computer write code and outgrow fixed tool lists quickly.
 
-**What tickwire does:** a JSON command-line tool and an MCP server built on the same core.
+## Ambition
 
-- `candles` returns a **dataset handle** rather than thousands of rows. The handle carries:
-  - instrument, provider, timeframe;
-  - range and row count;
-  - the gaps found;
-  - a content hash.
-- Rows come back only on request, and in pages.
-- `indicator` and `backtest` run on a cached dataset and return a short summary that cites the dataset hash. The same question on the same dataset always gives the same answer.
-- Look-ahead is impossible by construction: strategies only see closed candles, and orders fill at the next open (already true in v0.1).
-
-Examples of requests this should answer in one call:
-- "hourly BTC candles for the last week";
-- "backtest RSI 14 on ETH over 6 months".
-
-### 3. Crypto and US equities in one typed API
-
-- CCXT's Alpaca support is crypto only.
-- trading-signals' adapters cover Alpaca, Trading 212 and IBKR, but no crypto exchange.
-- tickwire puts Binance and Alpaca side by side under the same types.
-
-This is a real but narrow niche: it is worth something only together with gaps 1 and 2.
+tickwire aims to replace the stack an agent would otherwise patch together: CCXT for access, TA-Lib or a JS indicator package for maths, a backtester, and its own glue for caching, watching and journaling. It aims to be better on every step an agent assisting a trader actually takes. Coverage grows with official, documented broker and exchange APIs, starting with crypto and US equities. Futures and forex brokers come next, because many day traders trade there.
 
 ## What tickwire is not
 
-- **Not a CCXT replacement.** Few venues, chosen for their documented public APIs and terms.
-- **Not an indicator catalogue.** trading-signals already does streaming indicators well (zero dependencies, replace mode for forming candles). The well-known technicalindicators package has had no release since 2020, and its users report wrong values (#249, #220). tickwire's indicators are building blocks for gap 2, checked against published reference values, not a list to grow.
-- **Not a full backtesting platform.** Use vectorbt, NautilusTrader, Lean or freqtrade for that. tickwire's backtester stays small, deterministic and honest about its fills.
-- **Not a trading bot.** No order placement.
+- **Not a source of trading advice.** The agent applies the strategy its user taught it, within the limits its user set. tickwire ships no strategy and no signals.
+- **Not a data redistributor.** Each user fetches their own data with their own access, under each provider's terms ([providers.md](providers.md)).
+- **Not a CCXT clone.** It does not chase venue count for its own sake.
 
-## Scope changes proposed for v0.1
+## Scope of v0.1 and next steps
 
-| Item | Current v0.1 branch | Proposal | Why |
-|---|---|---|---|
-| Binance | yes | **keep** | Reference crypto adapter; documented public market data |
-| Alpaca | yes | **keep** | US equities: the gap 3 half that CCXT lacks |
-| Kraken | yes | **remove** | Pure CCXT overlap; Kraken's terms require written consent for third-party apps |
-| Coinbase | yes | **remove from v0.1** | Pure CCXT overlap; market-data terms limited to personal and research use |
-| 7 indicators | yes | **keep, do not add** | Needed by the backtest and agent tools; stop presenting them as a feature |
-| Backtest | yes | **keep, trim metrics** | Keep only what a compact, reproducible summary needs |
-| Rate limiting, typed errors, reconnecting streams | yes | **keep, do not market** | Necessary plumbing, not a reason to choose tickwire |
-| `Series` (backfill + live + gaps + cache) | no | **add** | Gap 1 |
-| JSON CLI + MCP server | no | **add** | Gap 2. Keep zero runtime dependencies: the MCP server speaks JSON-RPC over stdio directly |
+| Item | v0.1 | Next |
+|---|---|---|
+| Providers: Binance, Coinbase, Kraken, Alpaca (market data) | done | account and order endpoints behind the guard |
+| Indicators (SMA, EMA, RSI, MACD, Bollinger, ATR, VWAP) | done | checked against published reference values; more only when the feature extraction needs them |
+| Backtest (next-open fills, fees, slippage, metrics) | done | strategies replayed from a learned rule set |
+| Series: backfill + live + gap repair + local cache | | first |
+| Watchers (long-running conditions, events) | | first |
+| Trade history import and context features | | second |
+| Agent guide in the package, SVG charts, instrument search | | second |
+| Small CLI (lookups, cache, watchers) | | with watchers |
 
 ## Risks
 
-- **trading-signals is the closest competitor, not CCXT.** If its MCP server (typedtrader#1275) ships first, our advantage narrows to the cache and to crypto support.
-- **Demand for a minimal TypeScript backtester is unproven.** The agent use case is the bet.
-- **Exchange terms.** Several exchanges limit use to personal or internal purposes. tickwire never redistributes data; each user fetches their own, under each provider's terms ([providers.md](providers.md)).
+- **trading-signals is the closest neighbour.** It is streaming indicators plus a backtester, and a backtest MCP server is proposed in typedtrader#1275. It does not address the manual trader or crypto exchanges, which is where we start.
+- **Inferring a strategy from history is easy to overfit.** It needs hundreds of trades, hypotheses presented as questions, and checks on trades held out from the analysis.
+- **Exchange terms.** Several providers limit data to personal use or ask for consent before third-party applications are built (Kraken's terms, section 9, binds its users). The model fits: the agent belongs to the trader, runs on the trader's behalf, and redistributes nothing.
