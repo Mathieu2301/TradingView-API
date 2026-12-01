@@ -2,19 +2,21 @@
 
 <a href="https://github.com/Mathieu2301/tickwire"><img src="https://trendshift.io/api/badge/repositories/26416" alt="Mathieu2301/tickwire" width="250" height="55"/></a>
 
-**Open-source market data toolkit for TypeScript.** Real-time and historical prices from official, documented sources, with indicators and backtests that run on your own machine.
+**The market toolkit for AI agents that write code.** Candle series you can trust, with a local cache, watchers that run around the clock, indicators and backtests, all from official exchange and broker APIs and running on your own machine.
 
 > [!NOTE]
 > This repository was previously known as TradingView-API. The TradingView integration has been removed at TradingView's request, and tickwire does not access TradingView's services in any way. Previous versions are no longer distributed.
 
+- **Series you can trust:** history and live feed joined without gap or overlap, closed and forming candles told apart, gaps and duplicates detected, a local cache that only fetches what is new.
+- **Watchers:** a condition in plain TypeScript, checked on every candle, for as many instruments as you like; an event when it triggers.
 - **Official sources only:** public, documented exchange and broker APIs (Binance, Coinbase Exchange, Kraken, Alpaca), used within their limits.
 - **One interface for every source:** the same `Candle`, `Quote` and `Trade` types, whichever provider you plug in.
 - **Live streams that stay up:** WebSocket feeds as async iterables, with reconnection, backoff and re-subscription.
 - **Local indicators and backtests:** SMA, EMA, RSI, MACD, Bollinger Bands, ATR and VWAP (incremental or batch), and an event-driven backtester with fees and slippage.
-- **Small:** ESM, typed, no runtime dependencies. Node 20+ (streams need Node 22+, or a `WebSocket` you pass in).
+- **Small:** ESM, typed, no runtime dependencies. Node 20+ or Bun (streams need Node 22+, Bun, or a `WebSocket` you pass in). A small `tickwire` command for quick lookups.
 
 > [!IMPORTANT]
-> tickwire 0.1 is not published on npm yet. Until then, install it from this repository.
+> tickwire 0.1 is not published on npm yet. Until then, install it from this repository: `npm install github:Mathieu2301/tickwire#v0.1` (built on install).
 
 ## Quick start
 
@@ -32,6 +34,54 @@ const quote = await binance.getQuote('BTC/USDT');
 ```
 
 Instruments are written `BASE/QUOTE` for crypto pairs (`BTC/USD`, `ETH/USDT`) and by ticker for stocks (`AAPL`). Each provider translates them into its own symbols. Timeframes are `1m`, `5m`, `1h`, `4h`, `1d`, `1w`, `1M`… (each provider lists what it supports in `provider.capabilities`).
+
+### Series and cache
+
+```ts
+import { BinanceProvider, FileStore, loadCandles, checkCandles } from 'tickwire';
+
+const store = new FileStore('.tickwire'); // JSON Lines files, readable by DuckDB, Polars or jq
+const candles = await loadCandles({
+  provider: new BinanceProvider(),
+  instrument: 'ETH/USDT',
+  timeframe: '1h',
+  from: '6mo', // or a date
+  store, // the next call only fetches the hours that closed since
+});
+checkCandles(candles, '1h'); // { gaps, duplicates, unordered, misaligned, … }
+```
+
+`liveCandles({ provider, instrument, timeframe, history: 200, store })` gives one continuous stream: the closed history first, then live updates. If the connection drops and periods are missed, they are fetched from the history API and emitted in order before going on.
+
+### Watchers
+
+```ts
+import { BinanceProvider, watch, rsi, appendJsonl } from 'tickwire';
+
+const log = appendJsonl('alerts.jsonl');
+for await (const event of watch({
+  provider: new BinanceProvider(),
+  instruments: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT'],
+  timeframe: '15m',
+  name: 'oversold',
+  when: ({ closes, candle }) => (rsi(closes, 14).at(-1) ?? 50) < 30 && { rsi: rsi(closes, 14).at(-1), price: candle.close },
+})) {
+  await log(event); // or postJson(webhookUrl)
+}
+```
+
+A watcher fires when its condition becomes true and waits for it to turn false before firing again (`mode: 'every'` to change that, `cooldownMs` to space triggers). It checks closed candles by default, or every live update with `on: 'update'`. It uses next to no CPU, so one process can watch dozens of markets around the clock.
+
+### Command line
+
+```sh
+tickwire candles binance BTC/USDT 1h --since 7d          # JSON summary + candles
+tickwire candles alpaca AAPL 1d --since 1y --format csv
+tickwire check coinbase ETH/USD 1h --since 30d            # gaps and duplicates
+tickwire quote kraken BTC/USD
+```
+
+Output is JSON on stdout, errors are JSON on stderr. Candles go through the same cache (`$TICKWIRE_CACHE`, default `~/.cache/tickwire`).
 
 ### History over a range
 
@@ -124,7 +174,7 @@ More in [`examples/`](examples).
 
 ## Use it with an agent
 
-tickwire is built for agents that write and run code: plain TypeScript (Node or Bun), typed results, typed errors. To have an agent watch the markets for you around the clock with it, start from the [trading agent dream on molted.studio](https://molted.studio/dreams/ai-agent-for-trading-data). See [docs/positioning.md](docs/positioning.md) for where the project is heading.
+tickwire is built for agents that write and run code: plain TypeScript (Node or Bun), typed results, typed errors. [docs/agents.md](docs/agents.md) is a short guide written for them. To have an agent that learns your trading strategy and watches the markets for you around the clock, start from the [day trader agent dream on molted.studio](https://molted.studio/dreams/ai-agent-for-day-traders). See [docs/positioning.md](docs/positioning.md) for where the project is heading.
 
 ## Errors
 

@@ -1,7 +1,7 @@
 // Live checks against the real public APIs. Opt-in only: TICKWIRE_LIVE=1 npm run test:live
 // Never run them on a schedule; they are for a manual check before a release.
 import { describe, expect, it } from 'vitest';
-import { AlpacaProvider, BinanceProvider, CoinbaseProvider, KrakenProvider, type Provider } from '../../src/index.js';
+import { AlpacaProvider, BinanceProvider, checkCandles, CoinbaseProvider, KrakenProvider, liveCandles, loadCandles, MemoryStore, type Provider } from '../../src/index.js';
 import { take } from '../helpers.js';
 
 const live = Boolean(process.env.TICKWIRE_LIVE);
@@ -35,3 +35,17 @@ for (const [name, make, symbol, enabled] of cases) {
     }, 60_000);
   });
 }
+
+describe.skipIf(!live)('live: series', () => {
+  it('loads a cached range and continues it live', async () => {
+    const provider = new BinanceProvider();
+    const store = new MemoryStore();
+    const week = await loadCandles({ provider, instrument: 'BTC/USDT', timeframe: '1h', from: '7d', store });
+    expect(week.length).toBeGreaterThan(160);
+    expect(checkCandles(week, '1h').gaps).toEqual([]);
+    const stream = liveCandles({ provider, instrument: 'BTC/USDT', timeframe: '1m', history: 3, store });
+    const got = await take(stream, 4);
+    expect(got.slice(0, 3).every((c) => c.closed)).toBe(true);
+    expect(got[3]!.time).toBeGreaterThan(got[2]!.time);
+  }, 30_000);
+});

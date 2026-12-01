@@ -1,7 +1,7 @@
 {
   "name": "tickwire",
   "version": "0.1.0",
-  "description": "Market data toolkit for TypeScript: candles, quotes and live trades from official exchange APIs, local indicators and backtests.",
+  "description": "Market toolkit for AI agents that write code: reliable candle series with a local cache, 24/7 watchers, indicators and backtests on official exchange and broker APIs.",
   "license": "ISC",
   "author": "Mathieu Colmon",
   "type": "module",
@@ -39,6 +39,7 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
+    "docs",
     "README.md",
     "LICENSE"
   ],
@@ -51,7 +52,8 @@
     "test:live": "TICKWIRE_LIVE=1 vitest run tests/live",
     "fixtures:record": "node scripts/record-fixtures.mjs",
     "prepublishOnly": "npm run typecheck && npm run lint && npm test && npm run build",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "prepare": "npm run build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
@@ -61,5 +63,8 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"
+  },
+  "bin": {
+    "tickwire": "./dist/cli.js"
   }
 }

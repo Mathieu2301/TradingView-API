@@ -34,6 +34,24 @@ export { BinanceProvider } from './providers/binance.js';
 export { CoinbaseProvider } from './providers/coinbase.js';
 export { KrakenProvider } from './providers/kraken.js';
 export { AlpacaProvider, alpacaTimeframe, type AlpacaOptions } from './providers/alpaca.js';
+export { createProvider, PROVIDER_IDS, type ProviderId } from './providers/create.js';
+
+export { ago, nextPeriod, periodFloor, resolveTime, type Duration } from './series/time.js';
+export { checkCandles, cleanCandles, type Gap, type SeriesReport } from './series/check.js';
+export {
+  defaultCacheDir,
+  FileStore,
+  MemoryStore,
+  mergeRanges,
+  missingRanges,
+  type CandleStore,
+  type SeriesKey,
+  type StoredSeries,
+} from './series/store.js';
+export { loadCandles, type LoadCandlesOptions } from './series/load.js';
+export { liveCandles, type LiveCandlesOptions } from './series/live.js';
+export { watch, type WatchCondition, type WatchContext, type WatchEvent, type WatchOptions } from './watch/watch.js';
+export { appendJsonl, postJson } from './watch/sinks.js';
 
 export * from './indicators/index.js';
 export {

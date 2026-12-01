@@ -80,11 +80,12 @@ tickwire aims to replace the stack an agent would otherwise patch together: CCXT
 | Providers: Binance, Coinbase, Kraken, Alpaca (market data) | done | account and order endpoints behind the guard |
 | Indicators (SMA, EMA, RSI, MACD, Bollinger, ATR, VWAP) | done | checked against published reference values; more only when the feature extraction needs them |
 | Backtest (next-open fills, fees, slippage, metrics) | done | strategies replayed from a learned rule set |
-| Series: backfill + live + gap repair + local cache | | first |
-| Watchers (long-running conditions, events) | | first |
+| Series: backfill + live + gap repair + local cache | done (`loadCandles`, `liveCandles`, `checkCandles`, `FileStore`) | |
+| Watchers (long-running conditions, events) | done (`watch`, `appendJsonl`, `postJson`) | |
 | Trade history import and context features | | second |
-| Agent guide in the package, SVG charts, instrument search | | second |
-| Small CLI (lookups, cache, watchers) | | with watchers |
+| Agent guide in the package | done ([agents.md](agents.md)) | |
+| SVG charts, instrument search | | second |
+| Small CLI (candles, check, quote, cache) | done | |
 
 ## Risks
 
