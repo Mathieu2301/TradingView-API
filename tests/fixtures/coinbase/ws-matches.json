@@ -1,0 +1,364 @@
+[
+ {
+  "type": "subscriptions",
+  "channels": [
+   {
+    "name": "heartbeat",
+    "product_ids": [
+     "BTC-USD"
+    ],
+    "account_ids": null
+   },
+   {
+    "name": "matches",
+    "product_ids": [
+     "BTC-USD"
+    ],
+    "account_ids": null
+   }
+  ]
+ },
+ {
+  "type": "last_match",
+  "trade_id": 1153524999,
+  "maker_order_id": "e2fc6519-76e9-44ca-b6f1-2e3a3b1b904c",
+  "taker_order_id": "0fa33b18-031e-48b5-bf67-a98204e72741",
+  "side": "sell",
+  "size": "0.00008063",
+  "price": "61036.65",
+  "product_id": "BTC-USD",
+  "sequence": 140621967786,
+  "time": "2026-12-01T16:05:16.752658Z"
+ },
+ {
+  "type": "heartbeat",
+  "last_trade_id": 1153524999,
+  "product_id": "BTC-USD",
+  "sequence": 140621968131,
+  "time": "2026-12-01T16:05:17.000000Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525000,
+  "maker_order_id": "3607a98b-34bd-4348-b66e-ad1fa5dd94a2",
+  "taker_order_id": "de873fa9-5780-431e-9774-366c11905061",
+  "side": "buy",
+  "size": "0.00000004",
+  "price": "61036.64",
+  "product_id": "BTC-USD",
+  "sequence": 140621968137,
+  "time": "2026-12-01T16:05:17.011582Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525001,
+  "maker_order_id": "3607a98b-34bd-4348-b66e-ad1fa5dd94a2",
+  "taker_order_id": "58886abb-0571-4884-8f8f-5d9000004a47",
+  "side": "buy",
+  "size": "0.00000004",
+  "price": "61036.64",
+  "product_id": "BTC-USD",
+  "sequence": 140621968164,
+  "time": "2026-12-01T16:05:17.063742Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525002,
+  "maker_order_id": "3607a98b-34bd-4348-b66e-ad1fa5dd94a2",
+  "taker_order_id": "24102dea-4590-4dbe-ab52-e919d8dc4fc2",
+  "side": "buy",
+  "size": "0.00016638",
+  "price": "61036.64",
+  "product_id": "BTC-USD",
+  "sequence": 140621968359,
+  "time": "2026-12-01T16:05:17.378947Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525003,
+  "maker_order_id": "5bfcdf47-a4ce-4d44-ab69-782f5839dbf6",
+  "taker_order_id": "24102dea-4590-4dbe-ab52-e919d8dc4fc2",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61036.64",
+  "product_id": "BTC-USD",
+  "sequence": 140621968361,
+  "time": "2026-12-01T16:05:17.378947Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525004,
+  "maker_order_id": "a3a5ea2e-eb1f-4dc6-bfbf-d32fc8b7e9a0",
+  "taker_order_id": "24102dea-4590-4dbe-ab52-e919d8dc4fc2",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61035.22",
+  "product_id": "BTC-USD",
+  "sequence": 140621968363,
+  "time": "2026-12-01T16:05:17.378947Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525005,
+  "maker_order_id": "53d19ac0-8a0c-4620-aa53-975649596c57",
+  "taker_order_id": "025e3496-e6da-4b7f-866b-4a0762bdaef7",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61034.78",
+  "product_id": "BTC-USD",
+  "sequence": 140621968367,
+  "time": "2026-12-01T16:05:17.379023Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525006,
+  "maker_order_id": "f92cdac1-4e14-430b-9d51-ae0b7218b49c",
+  "taker_order_id": "025e3496-e6da-4b7f-866b-4a0762bdaef7",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61033.97",
+  "product_id": "BTC-USD",
+  "sequence": 140621968369,
+  "time": "2026-12-01T16:05:17.379023Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525007,
+  "maker_order_id": "d00a2164-b129-4c66-b599-58f5886007d6",
+  "taker_order_id": "025e3496-e6da-4b7f-866b-4a0762bdaef7",
+  "side": "buy",
+  "size": "0.00006708",
+  "price": "61033.06",
+  "product_id": "BTC-USD",
+  "sequence": 140621968371,
+  "time": "2026-12-01T16:05:17.379023Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525008,
+  "maker_order_id": "d00a2164-b129-4c66-b599-58f5886007d6",
+  "taker_order_id": "03b28ae1-7619-4c36-b965-8918086b3211",
+  "side": "buy",
+  "size": "0.00009938",
+  "price": "61033.06",
+  "product_id": "BTC-USD",
+  "sequence": 140621968444,
+  "time": "2026-12-01T16:05:17.382136Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525009,
+  "maker_order_id": "f5594586-259b-492f-906b-76ddaaee83e7",
+  "taker_order_id": "03b28ae1-7619-4c36-b965-8918086b3211",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61032.63",
+  "product_id": "BTC-USD",
+  "sequence": 140621968446,
+  "time": "2026-12-01T16:05:17.382136Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525010,
+  "maker_order_id": "043d3f9f-2b35-4cb8-8916-1f931f4139e4",
+  "taker_order_id": "55d0ef9b-b536-4ea8-9632-375737c5e10c",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61031.6",
+  "product_id": "BTC-USD",
+  "sequence": 140621968571,
+  "time": "2026-12-01T16:05:17.404181Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525011,
+  "maker_order_id": "2e374d79-46b9-4b57-b2b3-f39b6f88c6b4",
+  "taker_order_id": "55d0ef9b-b536-4ea8-9632-375737c5e10c",
+  "side": "buy",
+  "size": "0.0425093",
+  "price": "61031.6",
+  "product_id": "BTC-USD",
+  "sequence": 140621968573,
+  "time": "2026-12-01T16:05:17.404181Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525012,
+  "maker_order_id": "3ada4202-6917-4f2c-a820-34ed7f0528da",
+  "taker_order_id": "55d0ef9b-b536-4ea8-9632-375737c5e10c",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61031.31",
+  "product_id": "BTC-USD",
+  "sequence": 140621968575,
+  "time": "2026-12-01T16:05:17.404181Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525013,
+  "maker_order_id": "9a8a3320-0385-482d-bdb0-f1d314ea020d",
+  "taker_order_id": "4523ffb9-a1ea-4b7c-92af-0e59cfc61f42",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61031.6",
+  "product_id": "BTC-USD",
+  "sequence": 140621968614,
+  "time": "2026-12-01T16:05:17.408384Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525014,
+  "maker_order_id": "d653c1fb-daf3-42a8-9a33-ba294819b562",
+  "taker_order_id": "4523ffb9-a1ea-4b7c-92af-0e59cfc61f42",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61031.6",
+  "product_id": "BTC-USD",
+  "sequence": 140621968616,
+  "time": "2026-12-01T16:05:17.408384Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525015,
+  "maker_order_id": "35c99a3f-8db6-493d-8c4f-0961500e5e64",
+  "taker_order_id": "fd9638e2-a9b2-4e03-b9b3-4a0a3340e899",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61031.6",
+  "product_id": "BTC-USD",
+  "sequence": 140621968858,
+  "time": "2026-12-01T16:05:17.505057Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525016,
+  "maker_order_id": "4fcddb5c-7780-4948-8179-d0b824ce54d8",
+  "taker_order_id": "fd9638e2-a9b2-4e03-b9b3-4a0a3340e899",
+  "side": "buy",
+  "size": "0.00013354",
+  "price": "61031.6",
+  "product_id": "BTC-USD",
+  "sequence": 140621968860,
+  "time": "2026-12-01T16:05:17.505057Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525017,
+  "maker_order_id": "4fcddb5c-7780-4948-8179-d0b824ce54d8",
+  "taker_order_id": "c8d6dede-f40d-4052-8c27-c15877593a1e",
+  "side": "buy",
+  "size": "0.00003292",
+  "price": "61031.6",
+  "product_id": "BTC-USD",
+  "sequence": 140621968929,
+  "time": "2026-12-01T16:05:17.519756Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525018,
+  "maker_order_id": "b85a2087-df4b-4d79-8381-83bacb1b9422",
+  "taker_order_id": "8972466f-424b-40c0-8e30-92a3ced7c45a",
+  "side": "buy",
+  "size": "0.00001637",
+  "price": "61030.75",
+  "product_id": "BTC-USD",
+  "sequence": 140621969227,
+  "time": "2026-12-01T16:05:17.588998Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525019,
+  "maker_order_id": "49d450d7-0b75-4c20-8da3-9ac2ed6758e5",
+  "taker_order_id": "aa3ad3d4-da84-46f6-b0e9-53f2a9963e6e",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61029.59",
+  "product_id": "BTC-USD",
+  "sequence": 140621969283,
+  "time": "2026-12-01T16:05:17.599158Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525020,
+  "maker_order_id": "ea44a779-b5f0-4799-9470-e0afafc8333b",
+  "taker_order_id": "aa3ad3d4-da84-46f6-b0e9-53f2a9963e6e",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61029.59",
+  "product_id": "BTC-USD",
+  "sequence": 140621969285,
+  "time": "2026-12-01T16:05:17.599158Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525021,
+  "maker_order_id": "b7a7db99-f1d7-47e9-8d6e-3b59765ecb1e",
+  "taker_order_id": "aa3ad3d4-da84-46f6-b0e9-53f2a9963e6e",
+  "side": "buy",
+  "size": "0.00002308",
+  "price": "61029.59",
+  "product_id": "BTC-USD",
+  "sequence": 140621969287,
+  "time": "2026-12-01T16:05:17.599158Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525022,
+  "maker_order_id": "228130bd-9b4d-4263-8b4c-9252e6193571",
+  "taker_order_id": "7f977f68-1e94-42c6-bc43-c375560af55b",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61027.74",
+  "product_id": "BTC-USD",
+  "sequence": 140621969433,
+  "time": "2026-12-01T16:05:17.629866Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525023,
+  "maker_order_id": "c33abbdb-455c-4275-ba29-bd312ef6fd41",
+  "taker_order_id": "cc1b21c0-9aad-4d17-8ac1-34f1199d915f",
+  "side": "buy",
+  "size": "0.00016646",
+  "price": "61027.59",
+  "product_id": "BTC-USD",
+  "sequence": 140621969441,
+  "time": "2026-12-01T16:05:17.630482Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525024,
+  "maker_order_id": "fe80c3f3-c19b-4798-90d7-d13a402093dc",
+  "taker_order_id": "b213c3d2-fe7a-42ba-9b94-2c3721f023ba",
+  "side": "buy",
+  "size": "0.00014942",
+  "price": "61026.36",
+  "product_id": "BTC-USD",
+  "sequence": 140621969540,
+  "time": "2026-12-01T16:05:17.642688Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525025,
+  "maker_order_id": "715e0ea5-e844-4324-8694-514a27d020df",
+  "taker_order_id": "b213c3d2-fe7a-42ba-9b94-2c3721f023ba",
+  "side": "buy",
+  "size": "0.00015058",
+  "price": "61026.36",
+  "product_id": "BTC-USD",
+  "sequence": 140621969542,
+  "time": "2026-12-01T16:05:17.642688Z"
+ },
+ {
+  "type": "match",
+  "trade_id": 1153525026,
+  "maker_order_id": "715e0ea5-e844-4324-8694-514a27d020df",
+  "taker_order_id": "8c1fdecf-323a-496e-adab-b90a54d615ef",
+  "side": "buy",
+  "size": "0.00001588",
+  "price": "61026.36",
+  "product_id": "BTC-USD",
+  "sequence": 140621969576,
+  "time": "2026-12-01T16:05:17.654476Z"
+ }
+]

@@ -1,0 +1,24 @@
+[
+ {
+  "channel": "status",
+  "type": "update",
+  "data": [
+   {
+    "version": "2.0.10",
+    "system": "online",
+    "api_version": "v2",
+    "connection_id": 12917240065578713000,
+    "upcoming_maintenance": [],
+    "emergency": []
+   }
+  ]
+ },
+ {
+  "error": "Currency pair not supported NOPE/USD",
+  "method": "subscribe",
+  "success": false,
+  "symbol": "NOPE/USD",
+  "time_in": "2026-12-01T16:05:35.648556Z",
+  "time_out": "2026-12-01T16:05:35.648602Z"
+ }
+]

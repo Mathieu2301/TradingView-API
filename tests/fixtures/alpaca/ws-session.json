@@ -1,0 +1,10 @@
+[
+ [{ "T": "success", "msg": "connected" }],
+ [{ "T": "success", "msg": "authenticated" }],
+ [{ "T": "subscription", "trades": ["AAPL"], "quotes": [], "bars": ["AAPL"], "updatedBars": [], "dailyBars": [], "statuses": [], "lulds": [], "corrections": [], "cancelErrors": [] }],
+ [
+  { "T": "t", "S": "AAPL", "i": 52983525029461, "x": "V", "p": 233.12, "s": 100, "c": ["@"], "z": "C", "t": "2026-11-24T15:00:01.123456789Z" },
+  { "T": "t", "S": "AAPL", "i": 52983525029462, "x": "V", "p": 233.14, "s": 50, "c": ["@"], "z": "C", "t": "2026-11-24T15:00:01.523456789Z" }
+ ],
+ [{ "T": "b", "S": "AAPL", "o": 233.0, "h": 233.2, "l": 232.9, "c": 233.14, "v": 5120, "t": "2026-11-24T15:00:00Z", "n": 88, "vw": 233.05 }]
+]

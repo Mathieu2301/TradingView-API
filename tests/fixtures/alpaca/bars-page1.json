@@ -1,0 +1,8 @@
+{
+ "bars": [
+  { "t": "2026-11-24T14:30:00Z", "o": 231.1, "h": 232.4, "l": 230.8, "c": 232.0, "v": 41250, "n": 812, "vw": 231.7 },
+  { "t": "2026-11-24T15:30:00Z", "o": 232.0, "h": 232.9, "l": 231.5, "c": 231.9, "v": 30110, "n": 640, "vw": 232.2 }
+ ],
+ "symbol": "AAPL",
+ "next_page_token": "QUFQTHxNfDIwMjYtMTEtMjRUMTU6MzA6MDAuMDAwMDAwMDAwWg=="
+}
