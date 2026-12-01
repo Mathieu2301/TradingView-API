@@ -74,45 +74,63 @@ interface Evaluator {
   (candle: Candle, live: boolean): WatchEvent | undefined;
 }
 
-function evaluator(options: WatchOptions, inst: Instrument, history: number, clock: Clock): Evaluator {
-  const { when, name, provider, timeframe, onError, evaluateHistory } = options;
-  const on = options.on ?? 'close';
-  const mode = options.mode ?? 'edge';
+/** Add or replace the newest candle, keeping at most `max`. */
+function remember(window: Candle[], c: Candle, max: number): void {
+  if (window.length && window[window.length - 1]!.time === c.time) window[window.length - 1] = c;
+  else window.push(c);
+  if (window.length > max) window.splice(0, window.length - max);
+}
+
+/** Runs the condition; a throw goes to `onError` when set (result: undefined). */
+function check(options: WatchOptions, ctx: WatchContext): unknown {
+  if (!options.onError) return options.when(ctx);
+  try {
+    return options.when(ctx);
+  } catch (error) {
+    options.onError(error, ctx);
+    return undefined;
+  }
+}
+
+/** Edge, every and cooldown rules: decides whether a true condition fires. */
+function gate(options: WatchOptions, clock: Clock): (active: boolean) => number | undefined {
+  const edge = (options.mode ?? 'edge') === 'edge';
   const cooldownMs = options.cooldownMs ?? 0;
-  const window: Candle[] = [];
   let armed = true;
   let lastTrigger = -Infinity;
-
-  return (c, live) => {
-    if (window.length && window[window.length - 1]!.time === c.time) window[window.length - 1] = c;
-    else window.push(c);
-    if (window.length > history) window.splice(0, window.length - history);
-    if ((!live && !evaluateHistory) || (on === 'close' && !c.closed)) return undefined;
-    const candles = on === 'close' ? window.filter((x) => x.closed) : window;
-    const ctx: WatchContext = { instrument: inst, timeframe, candles, candle: c, closes: candles.map((x) => x.close) };
-    let result: unknown;
-    try {
-      result = when(ctx);
-    } catch (error) {
-      if (!onError) throw error;
-      onError(error, ctx);
-      return undefined;
-    }
-    if (!result) {
+  return (active) => {
+    if (!active) {
       armed = true;
       return undefined;
     }
     const now = clock.now();
-    if ((mode === 'edge' && !armed) || now - lastTrigger < cooldownMs) return undefined;
+    if ((edge && !armed) || now - lastTrigger < cooldownMs) return undefined;
     armed = false;
     lastTrigger = now;
+    return now;
+  };
+}
+
+function evaluator(options: WatchOptions, inst: Instrument, history: number, clock: Clock): Evaluator {
+  const { name, provider, timeframe, evaluateHistory } = options;
+  const onClose = (options.on ?? 'close') === 'close';
+  const window: Candle[] = [];
+  const fire = gate(options, clock);
+
+  return (c, live) => {
+    remember(window, c, history);
+    if ((!live && !evaluateHistory) || (onClose && !c.closed)) return undefined;
+    const candles = onClose ? window.filter((x) => x.closed) : window;
+    const result = check(options, { instrument: inst, timeframe, candles, candle: c, closes: candles.map((x) => x.close) });
+    const at = fire(Boolean(result));
+    if (at === undefined) return undefined;
     return {
       type: 'trigger',
       ...(name !== undefined ? { name } : {}),
       instrument: inst.symbol,
       provider: provider.id,
       timeframe,
-      at: now,
+      at,
       candle: c,
       detail: result,
     };
