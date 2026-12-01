@@ -44,6 +44,50 @@ async function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Provider history for `[a, b]`, in chunks below the `getCandles` limit. */
+async function fetchRange(options: LoadCandlesOptions, a: number, b: number): Promise<Candle[]> {
+  const { provider, timeframe, signal } = options;
+  const out: Candle[] = [];
+  let cursor = a;
+  while (cursor <= b) {
+    signal?.throwIfAborted();
+    let end = cursor;
+    for (let i = 0; i < CHUNK_PERIODS && end <= b; i++) end = nextPeriod(end, timeframe);
+    const chunkTo = Math.min(end - 1, b);
+    const got = await provider.getCandles(options.instrument, timeframe, { from: cursor, to: chunkTo, limit: 50_000, ...(signal ? { signal } : {}) });
+    const kept = got.filter((c) => c.time >= cursor && c.time <= chunkTo);
+    options.onFetch?.({ from: cursor, to: chunkTo, candles: kept.length });
+    out.push(...kept);
+    cursor = chunkTo + 1;
+  }
+  return out;
+}
+
+/** Closed candles of `[from, closedTo]` from the store, fetching and storing the ranges it lacks. */
+function cachedRange(options: LoadCandlesOptions, symbol: string, r: { from: number; closedTo: number; settled: number }): Promise<Candle[]> {
+  const { provider, timeframe } = options;
+  const store = options.store!;
+  const key: SeriesKey = { provider: provider.id, symbol, timeframe };
+  return withLock(`${provider.id}\u0000${symbol}\u0000${timeframe}`, async () => {
+    const stored = await store.read(key);
+    const fetched: Candle[] = [];
+    const covered: [number, number][] = [];
+    for (const [a, b] of missingRanges(stored.covered, r.from, r.closedTo)) {
+      const got = await fetchRange(options, a, b);
+      const firstOpen = got.find((c) => !c.closed);
+      const final = got.filter((c) => c.closed && (!firstOpen || c.time < firstOpen.time));
+      fetched.push(...final);
+      // Recent periods may not be published yet: only trust them as fetched once a candle came back.
+      const last = final[final.length - 1];
+      const lastEnd = last ? nextPeriod(last.time, timeframe) - 1 : -Infinity;
+      const end = Math.min(firstOpen ? firstOpen.time - 1 : b, Math.max(r.settled, lastEnd));
+      if (end >= a) covered.push([a, end]);
+    }
+    if (fetched.length || covered.length) await store.append(key, fetched, covered);
+    return cleanCandles([...stored.candles, ...fetched]).filter((c) => c.time >= r.from && c.time <= r.closedTo);
+  });
+}
+
 /**
  * Closed candles over a range, ascending, without duplicates. With a `store`, closed candles are kept
  * and later calls only fetch the ranges never fetched before; a range the provider has no data for
@@ -63,48 +107,10 @@ export async function loadCandles(options: LoadCandlesOptions): Promise<Candle[]
   /** Before this time, a period with no candle is taken as final (no trades, market closed, before listing). */
   const settled = now - Math.max(2 * parseTimeframe(timeframe).ms, 20 * 60_000);
 
-  const key: SeriesKey = { provider: provider.id, symbol: inst.symbol, timeframe };
-  const fetchRange = async (a: number, b: number): Promise<Candle[]> => {
-    const out: Candle[] = [];
-    let cursor = a;
-    while (cursor <= b) {
-      signal?.throwIfAborted();
-      let end = cursor;
-      for (let i = 0; i < CHUNK_PERIODS && end <= b; i++) end = nextPeriod(end, timeframe);
-      const chunkTo = Math.min(end - 1, b);
-      const got = await provider.getCandles(inst, timeframe, { from: cursor, to: chunkTo, limit: 50_000, ...(signal ? { signal } : {}) });
-      const kept = got.filter((c) => c.time >= cursor && c.time <= chunkTo);
-      options.onFetch?.({ from: cursor, to: chunkTo, candles: kept.length });
-      out.push(...kept);
-      cursor = chunkTo + 1;
-    }
-    return out;
-  };
-
-  let closed: Candle[];
-  if (!store) {
-    closed = from <= closedTo ? (await fetchRange(from, closedTo)).filter((c) => c.closed) : [];
-  } else {
-    closed = await withLock(`${provider.id}\u0000${inst.symbol}\u0000${timeframe}`, async () => {
-      const stored = await store.read(key);
-      const fetched: Candle[] = [];
-      const covered: [number, number][] = [];
-      if (from <= closedTo) {
-        for (const [a, b] of missingRanges(stored.covered, from, closedTo)) {
-          const got = await fetchRange(a, b);
-          const firstOpen = got.find((c) => !c.closed);
-          const final = got.filter((c) => c.closed && (!firstOpen || c.time < firstOpen.time));
-          fetched.push(...final);
-          // Recent periods may not be published yet: only trust them as fetched once a candle came back.
-          const last = final[final.length - 1];
-          const lastEnd = last ? nextPeriod(last.time, timeframe) - 1 : -Infinity;
-          const end = Math.min(firstOpen ? firstOpen.time - 1 : b, Math.max(settled, lastEnd));
-          if (end >= a) covered.push([a, end]);
-        }
-        if (fetched.length || covered.length) await store.append(key, fetched, covered);
-      }
-      return cleanCandles([...stored.candles, ...fetched]).filter((c) => c.time >= from && c.time <= closedTo);
-    });
+  const range = { from, closedTo, settled };
+  let closed: Candle[] = [];
+  if (from <= closedTo) {
+    closed = store ? await cachedRange(options, inst.symbol, range) : (await fetchRange(options, from, closedTo)).filter((c) => c.closed);
   }
 
   if (options.forming && to >= running) {

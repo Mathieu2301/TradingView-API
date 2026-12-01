@@ -75,6 +75,75 @@ async function candles(pos: string[], values: Record<string, unknown>): Promise<
   return limit === undefined ? list : list.slice(-limit);
 }
 
+type Values = Record<string, unknown>;
+const iso = (t: number) => new Date(t).toISOString();
+
+async function candlesCommand(pos: string[], values: Values) {
+  const list = await candles(pos, values);
+  const format = values.format ?? 'json';
+  if (format === 'jsonl') {
+    for (const c of list) out(c);
+  } else if (format === 'csv') {
+    process.stdout.write('time,open,high,low,close,volume,closed\n');
+    for (const c of list) process.stdout.write(`${iso(c.time)},${c.open},${c.high},${c.low},${c.close},${c.volume},${c.closed}\n`);
+  } else if (format === 'json') {
+    const [, provider, symbol, timeframe] = pos;
+    out({
+      provider,
+      instrument: instrument(symbol!).symbol,
+      timeframe,
+      count: list.length,
+      first: list[0] ? iso(list[0].time) : null,
+      last: list.length ? iso(list[list.length - 1]!.time) : null,
+      gaps: checkCandles(list, timeframe as Timeframe).gaps.length,
+      candles: list,
+    });
+  } else {
+    throw new InvalidArgumentError('--format must be json, jsonl or csv');
+  }
+}
+
+async function checkCommand(pos: string[], values: Values) {
+  const r = checkCandles(await candles(pos, values), pos[3] as Timeframe);
+  out({
+    count: r.count,
+    first: r.first !== undefined ? iso(r.first) : null,
+    last: r.last !== undefined ? iso(r.last) : null,
+    missingPeriods: r.gaps.reduce((a, g) => a + g.missing, 0),
+    gaps: r.gaps.map((g) => ({ from: iso(g.from), to: iso(g.to), missing: g.missing })),
+    duplicates: r.duplicates.map(iso),
+    unordered: r.unordered,
+    misaligned: r.misaligned.map(iso),
+  });
+}
+
+async function quoteCommand(pos: string[]) {
+  const [, providerId, symbol] = args(pos, 3, 'quote <provider> <instrument>');
+  out(await createProvider(providerId!).getQuote(instrument(symbol!)));
+}
+
+async function cacheCommand(pos: string[], values: Values) {
+  const dir = typeof values['cache-dir'] === 'string' ? values['cache-dir'] : await defaultCacheDir();
+  if (pos[1] === 'path') return out({ path: dir });
+  if (pos[1] !== 'clear') throw new InvalidArgumentError('usage: tickwire cache path | clear [<provider> <instrument> <timeframe>]');
+  const fs = new FileStore(dir);
+  const [, , providerId, symbol, tf] = pos;
+  if (providerId && symbol && tf) {
+    parseTimeframe(tf);
+    await fs.clear({ provider: providerId, symbol: instrument(symbol).symbol, timeframe: tf as Timeframe });
+  } else {
+    await fs.clear();
+  }
+  out({ cleared: true });
+}
+
+const COMMANDS: Record<string, (pos: string[], values: Values) => Promise<void>> = {
+  candles: candlesCommand,
+  check: checkCommand,
+  quote: quoteCommand,
+  cache: cacheCommand,
+};
+
 async function main(argv: string[]) {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -95,68 +164,9 @@ async function main(argv: string[]) {
     process.stdout.write(HELP + '\n');
     return;
   }
-  switch (command) {
-    case 'candles': {
-      const list = await candles(positionals, values);
-      const format = values.format ?? 'json';
-      if (format === 'jsonl') for (const c of list) out(c);
-      else if (format === 'csv') {
-        process.stdout.write('time,open,high,low,close,volume,closed\n');
-        for (const c of list) process.stdout.write(`${new Date(c.time).toISOString()},${c.open},${c.high},${c.low},${c.close},${c.volume},${c.closed}\n`);
-      } else if (format === 'json') {
-        const [, providerId, symbol, timeframe] = positionals;
-        const report = checkCandles(list, timeframe as Timeframe);
-        out({
-          provider: providerId,
-          instrument: instrument(symbol!).symbol,
-          timeframe,
-          count: list.length,
-          first: list[0] ? new Date(list[0].time).toISOString() : null,
-          last: list.length ? new Date(list[list.length - 1]!.time).toISOString() : null,
-          gaps: report.gaps.length,
-          candles: list,
-        });
-      } else throw new InvalidArgumentError('--format must be json, jsonl or csv');
-      return;
-    }
-    case 'check': {
-      const list = await candles(positionals, values);
-      const r = checkCandles(list, positionals[3] as Timeframe);
-      const iso = (t: number) => new Date(t).toISOString();
-      out({
-        count: r.count,
-        first: r.first !== undefined ? iso(r.first) : null,
-        last: r.last !== undefined ? iso(r.last) : null,
-        missingPeriods: r.gaps.reduce((a, g) => a + g.missing, 0),
-        gaps: r.gaps.map((g) => ({ from: iso(g.from), to: iso(g.to), missing: g.missing })),
-        duplicates: r.duplicates.map(iso),
-        unordered: r.unordered,
-        misaligned: r.misaligned.map(iso),
-      });
-      return;
-    }
-    case 'quote': {
-      const [, providerId, symbol] = args(positionals, 3, 'quote <provider> <instrument>');
-      out(await createProvider(providerId!).getQuote(instrument(symbol!)));
-      return;
-    }
-    case 'cache': {
-      const dir = typeof values['cache-dir'] === 'string' ? values['cache-dir'] : await defaultCacheDir();
-      if (positionals[1] === 'path') return out({ path: dir });
-      if (positionals[1] === 'clear') {
-        const fs = new FileStore(dir);
-        const [, , providerId, symbol, tf] = positionals;
-        if (providerId && symbol && tf) {
-          parseTimeframe(tf);
-          await fs.clear({ provider: providerId, symbol: instrument(symbol).symbol, timeframe: tf as Timeframe });
-        } else await fs.clear();
-        return out({ cleared: true });
-      }
-      throw new InvalidArgumentError('usage: tickwire cache path | clear [<provider> <instrument> <timeframe>]');
-    }
-    default:
-      throw new InvalidArgumentError(`Unknown command "${command}". Run tickwire --help.`);
-  }
+  const run = COMMANDS[command];
+  if (!run) throw new InvalidArgumentError(`Unknown command "${command}". Run tickwire --help.`);
+  await run(positionals, values);
 }
 
 process.stdout.on('error', (error: NodeJS.ErrnoException) => {

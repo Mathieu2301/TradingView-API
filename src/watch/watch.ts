@@ -69,6 +69,111 @@ export interface WatchEvent {
   detail: unknown;
 }
 
+interface Evaluator {
+  /** Feed one candle; returns the event to emit, if any. Throws what the condition throws (without onError). */
+  (candle: Candle, live: boolean): WatchEvent | undefined;
+}
+
+function evaluator(options: WatchOptions, inst: Instrument, history: number, clock: Clock): Evaluator {
+  const { when, name, provider, timeframe, onError, evaluateHistory } = options;
+  const on = options.on ?? 'close';
+  const mode = options.mode ?? 'edge';
+  const cooldownMs = options.cooldownMs ?? 0;
+  const window: Candle[] = [];
+  let armed = true;
+  let lastTrigger = -Infinity;
+
+  return (c, live) => {
+    if (window.length && window[window.length - 1]!.time === c.time) window[window.length - 1] = c;
+    else window.push(c);
+    if (window.length > history) window.splice(0, window.length - history);
+    if ((!live && !evaluateHistory) || (on === 'close' && !c.closed)) return undefined;
+    const candles = on === 'close' ? window.filter((x) => x.closed) : window;
+    const ctx: WatchContext = { instrument: inst, timeframe, candles, candle: c, closes: candles.map((x) => x.close) };
+    let result: unknown;
+    try {
+      result = when(ctx);
+    } catch (error) {
+      if (!onError) throw error;
+      onError(error, ctx);
+      return undefined;
+    }
+    if (!result) {
+      armed = true;
+      return undefined;
+    }
+    const now = clock.now();
+    if ((mode === 'edge' && !armed) || now - lastTrigger < cooldownMs) return undefined;
+    armed = false;
+    lastTrigger = now;
+    return {
+      type: 'trigger',
+      ...(name !== undefined ? { name } : {}),
+      instrument: inst.symbol,
+      provider: provider.id,
+      timeframe,
+      at: now,
+      candle: c,
+      detail: result,
+    };
+  };
+}
+
+/** Async queue exposed as a TickStream. */
+class EventQueue<T> {
+  private readonly items: T[] = [];
+  private waiter: { resolve: (r: IteratorResult<T>) => void; reject: (e: unknown) => void } | null = null;
+  finished = false;
+  private failure: unknown;
+
+  constructor(private readonly onFinish: () => void) {}
+
+  push(item: T) {
+    if (this.finished) return;
+    const w = this.waiter;
+    this.waiter = null;
+    if (w) w.resolve({ value: item, done: false });
+    else this.items.push(item);
+  }
+
+  finish(error?: unknown) {
+    if (this.finished) return;
+    this.finished = true;
+    this.failure = error;
+    this.onFinish();
+    const w = this.waiter;
+    if (!w || this.items.length) return;
+    this.waiter = null;
+    if (error) w.reject(error);
+    else w.resolve({ value: undefined, done: true });
+  }
+
+  stream(): TickStream<T> {
+    const iterator: AsyncIterator<T> = {
+      next: () => {
+        if (this.items.length) return Promise.resolve({ value: this.items.shift()!, done: false });
+        if (this.finished) return this.failure ? Promise.reject(this.failure) : Promise.resolve({ value: undefined, done: true });
+        return new Promise((resolve, reject) => {
+          this.waiter = { resolve, reject };
+        });
+      },
+      return: () => {
+        this.finish();
+        this.items.length = 0;
+        return Promise.resolve({ value: undefined, done: true });
+      },
+    };
+    const isFinished = () => this.finished;
+    return {
+      [Symbol.asyncIterator]: () => iterator,
+      close: () => this.finish(),
+      get closed() {
+        return isFinished();
+      },
+    };
+  }
+}
+
 /**
  * Watches one or more instruments and emits an event when the condition triggers.
  * Runs until closed; reconnections and missed candles are handled by `liveCandles`.
@@ -86,64 +191,26 @@ export function watch(options: WatchOptions): TickStream<WatchEvent> {
   const instruments = list.map((i) => toInstrument(i));
   const history = options.history ?? 300;
   if (!(Number.isInteger(history) && history > 0)) throw new InvalidArgumentError('watch: history must be a positive integer');
-  const on = options.on ?? 'close';
-  const mode = options.mode ?? 'edge';
-  const cooldownMs = options.cooldownMs ?? 0;
   const clock = options.clock ?? systemClock;
   const controller = new AbortController();
-  const onAbort = () => controller.abort();
-  options.signal?.addEventListener('abort', onAbort, { once: true });
-  if (options.signal?.aborted) controller.abort();
-
-  const {
-    provider,
-    timeframe,
-    when,
-    name,
-    instruments: _instruments,
-    on: _on,
-    mode: _mode,
-    cooldownMs: _cooldown,
-    history: _history,
-    evaluateHistory,
-    store,
-    signal: _signal,
-    onStatus,
-    onError,
-    clock: _clock,
-    ...streamOptions
-  } = options;
-
-  const queue: WatchEvent[] = [];
-  let waiter: { resolve: (r: IteratorResult<WatchEvent>) => void; reject: (e: unknown) => void } | null = null;
-  let finished = false;
-  let failure: unknown;
-  let running = instruments.length;
   const feeds: TickStream<Candle>[] = [];
-
-  const emit = (event: WatchEvent) => {
-    if (finished) return;
-    if (waiter) {
-      const w = waiter;
-      waiter = null;
-      w.resolve({ value: event, done: false });
-    } else queue.push(event);
-  };
-  const finish = (error?: unknown) => {
-    if (finished) return;
-    finished = true;
-    failure = error;
+  const onAbort = () => controller.abort();
+  const queue = new EventQueue<WatchEvent>(() => {
     options.signal?.removeEventListener('abort', onAbort);
     controller.abort();
     for (const f of feeds) f.close();
-    if (waiter && queue.length === 0) {
-      const w = waiter;
-      waiter = null;
-      if (error) w.reject(error);
-      else w.resolve({ value: undefined, done: true });
-    }
-  };
-  controller.signal.addEventListener('abort', () => finish(), { once: true });
+  });
+  options.signal?.addEventListener('abort', onAbort, { once: true });
+  controller.signal.addEventListener('abort', () => queue.finish(), { once: true });
+  if (options.signal?.aborted) controller.abort();
+
+  const {
+    provider, timeframe, store, onStatus,
+    when: _when, name: _name, instruments: _instruments, on: _on, mode: _mode, cooldownMs: _cooldown, history: _history,
+    evaluateHistory: _evaluateHistory, signal: _signal, onError: _onError, clock: _clock,
+    ...streamOptions
+  } = options;
+  let running = instruments.length;
 
   for (const inst of instruments) {
     let live = false;
@@ -162,73 +229,19 @@ export function watch(options: WatchOptions): TickStream<WatchEvent> {
       ...(onStatus ? { onStatus: (s: StreamStatus) => onStatus({ ...s, instrument: inst.symbol }) } : {}),
     });
     feeds.push(feed);
+    const evaluate = evaluator(options, inst, history, clock);
     void (async () => {
-      const window: Candle[] = [];
-      let armed = true;
-      let lastTrigger = -Infinity;
       try {
         for await (const c of feed) {
-          if (window.length && window[window.length - 1]!.time === c.time) window[window.length - 1] = c;
-          else window.push(c);
-          if (window.length > history) window.splice(0, window.length - history);
-          if (!live && !evaluateHistory) continue;
-          if (on === 'close' && !c.closed) continue;
-          const candles = on === 'close' ? window.filter((x) => x.closed) : window;
-          const ctx: WatchContext = { instrument: inst, timeframe, candles, candle: c, closes: candles.map((x) => x.close) };
-          let result: unknown;
-          try {
-            result = when(ctx);
-          } catch (error) {
-            if (!onError) throw error;
-            onError(error, ctx);
-            continue;
-          }
-          if (!result) {
-            armed = true;
-            continue;
-          }
-          const now = clock.now();
-          if ((mode === 'edge' && !armed) || now - lastTrigger < cooldownMs) continue;
-          armed = false;
-          lastTrigger = now;
-          emit({
-            type: 'trigger',
-            ...(name !== undefined ? { name } : {}),
-            instrument: inst.symbol,
-            provider: provider.id,
-            timeframe,
-            at: now,
-            candle: c,
-            detail: result,
-          });
+          const event = evaluate(c, live);
+          if (event) queue.push(event);
         }
       } catch (error) {
-        if (!finished) finish(error);
+        queue.finish(error);
         return;
       }
-      if (--running === 0) finish();
+      if (--running === 0) queue.finish();
     })();
   }
-
-  const iterator: AsyncIterator<WatchEvent> = {
-    next() {
-      if (queue.length) return Promise.resolve({ value: queue.shift()!, done: false });
-      if (finished) return failure ? Promise.reject(failure) : Promise.resolve({ value: undefined, done: true });
-      return new Promise((resolve, reject) => {
-        waiter = { resolve, reject };
-      });
-    },
-    return() {
-      finish();
-      queue.length = 0;
-      return Promise.resolve({ value: undefined, done: true });
-    },
-  };
-  return {
-    [Symbol.asyncIterator]: () => iterator,
-    close: () => finish(),
-    get closed() {
-      return finished;
-    },
-  };
+  return queue.stream();
 }
