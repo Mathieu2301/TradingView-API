@@ -1,0 +1,65 @@
+{
+  "name": "tickwire",
+  "version": "0.1.0",
+  "description": "Market data toolkit for TypeScript: candles, quotes and live trades from official exchange APIs, local indicators and backtests.",
+  "license": "ISC",
+  "author": "Mathieu Colmon",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mathieu2301/tickwire.git"
+  },
+  "homepage": "https://github.com/Mathieu2301/tickwire#readme",
+  "keywords": [
+    "market-data",
+    "crypto",
+    "stocks",
+    "candles",
+    "ohlcv",
+    "websocket",
+    "indicators",
+    "backtest",
+    "binance",
+    "coinbase",
+    "kraken",
+    "alpaca"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:live": "TICKWIRE_LIVE=1 vitest run tests/live",
+    "fixtures:record": "node scripts/record-fixtures.mjs",
+    "prepublishOnly": "npm run typecheck && npm run lint && npm test && npm run build",
+    "coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.0.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

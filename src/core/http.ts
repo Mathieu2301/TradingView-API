@@ -1,0 +1,149 @@
+import { type Clock, systemClock } from './clock.js';
+import { NetworkError, ProviderError, RateLimitError, TickwireError } from './errors.js';
+import type { RateLimiter } from './rate-limiter.js';
+
+export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+export type Query = Record<string, string | number | boolean | undefined>;
+
+export interface HttpClientOptions {
+  provider: string;
+  baseUrl: string;
+  limiter: RateLimiter;
+  fetch?: FetchLike;
+  clock?: Clock;
+  /** Per-request timeout in ms (default 10 000). */
+  timeoutMs?: number;
+  /** Retries on network errors, 5xx and 429 (default 2). */
+  retries?: number;
+  headers?: Record<string, string>;
+  /**
+   * Turn a non-2xx answer into an error. Return `undefined` to fall back to the default mapping.
+   * `body` is the parsed JSON when possible, otherwise the raw text.
+   */
+  mapError?: (status: number, body: unknown, headers: Headers) => TickwireError | undefined;
+}
+
+export interface RequestOptions {
+  /** Rate-limit weight of this request (default 1). */
+  weight?: number;
+  signal?: AbortSignal;
+  headers?: Record<string, string>;
+}
+
+/** Small JSON-over-HTTP client: rate limiting, timeouts, retries with backoff, typed errors. */
+export class HttpClient {
+  private readonly options: Required<Omit<HttpClientOptions, 'mapError' | 'headers'>> &
+    Pick<HttpClientOptions, 'mapError' | 'headers'>;
+
+  constructor(options: HttpClientOptions) {
+    const fetchImpl = options.fetch ?? (globalThis.fetch as FetchLike | undefined);
+    if (!fetchImpl) throw new TickwireError('No fetch implementation available: pass one in the provider options');
+    this.options = {
+      clock: systemClock,
+      timeoutMs: 10_000,
+      retries: 2,
+      ...options,
+      fetch: fetchImpl,
+    };
+  }
+
+  url(path: string, query: Query = {}): string {
+    const url = new URL(path, this.options.baseUrl.endsWith('/') ? this.options.baseUrl : `${this.options.baseUrl}/`);
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) url.searchParams.set(key, String(value));
+    }
+    return url.toString();
+  }
+
+  async get<T = unknown>(path: string, query: Query = {}, request: RequestOptions = {}): Promise<T> {
+    const { limiter, clock, retries } = this.options;
+    const url = this.url(path, query);
+    for (let attempt = 0; ; attempt++) {
+      await limiter.acquire(request.weight ?? 1, request.signal);
+      try {
+        return (await this.once(url, request)) as T;
+      } catch (error) {
+        const retryable =
+          error instanceof NetworkError ||
+          (error instanceof RateLimitError && error.retryAfterMs !== Infinity) ||
+          (error instanceof ProviderError && error.status !== undefined && error.status >= 500);
+        if (!retryable || attempt >= retries || request.signal?.aborted) throw error;
+        let delay = Math.min(250 * 2 ** attempt, 5_000);
+        if (error instanceof RateLimitError) {
+          delay = error.retryAfterMs ?? Math.max(delay, 1_000);
+          limiter.pauseFor(delay);
+        }
+        await clock.sleep(delay, request.signal);
+      }
+    }
+  }
+
+  private async once(url: string, request: RequestOptions): Promise<unknown> {
+    const { provider, timeoutMs } = this.options;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error(`Timed out after ${timeoutMs} ms`)), timeoutMs);
+    const onAbort = () => controller.abort(request.signal?.reason);
+    request.signal?.addEventListener('abort', onAbort, { once: true });
+    let response: Response;
+    let text: string;
+    try {
+      response = await this.options.fetch(url, {
+        method: 'GET',
+        headers: { accept: 'application/json', ...this.options.headers, ...request.headers },
+        signal: controller.signal,
+      });
+      text = await response.text();
+    } catch (error) {
+      if (request.signal?.aborted) throw request.signal.reason ?? error;
+      throw new NetworkError(`${provider}: request failed (${(error as Error).message ?? String(error)})`, {
+        provider,
+        cause: error,
+      });
+    } finally {
+      clearTimeout(timer);
+      request.signal?.removeEventListener('abort', onAbort);
+    }
+
+    let body: unknown = text;
+    try {
+      body = text === '' ? undefined : JSON.parse(text);
+    } catch {
+      // keep raw text
+    }
+
+    if (!response.ok) {
+      const mapped = this.options.mapError?.(response.status, body, response.headers);
+      if (mapped) throw mapped;
+      throw defaultHttpError(provider, response.status, body, response.headers);
+    }
+    if (typeof body === 'string') {
+      throw new ProviderError(`${provider}: expected JSON, got ${JSON.stringify(text.slice(0, 120))}`, {
+        provider,
+        status: response.status,
+      });
+    }
+    return body;
+  }
+}
+
+export function retryAfterMs(headers: Headers): number | undefined {
+  const value = headers.get('retry-after');
+  if (value === null) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : undefined;
+}
+
+export function defaultHttpError(provider: string, status: number, body: unknown, headers: Headers): TickwireError {
+  const detail = typeof body === 'string' ? body.slice(0, 200) : JSON.stringify(body)?.slice(0, 200);
+  if (status === 429) {
+    const after = retryAfterMs(headers);
+    return new RateLimitError(`${provider}: rate limited (HTTP 429)`, {
+      provider,
+      ...(after !== undefined ? { retryAfterMs: after } : {}),
+    });
+  }
+  return new ProviderError(`${provider}: HTTP ${status}${detail ? ` ${detail}` : ''}`, { provider, status });
+}
