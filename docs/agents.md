@@ -75,6 +75,27 @@ console.log(result.metrics);
 
 The strategy only sees closed candles, and orders fill at the next candle's open. Default fees are 0.1 %, and default slippage is 0.05 %.
 
+**Another source, or several**
+
+The trader may use a broker or a data vendor TickWire does not cover. Wrap it in a few lines, check it, then use it like any provider:
+
+```ts
+import { defineProvider, checkProvider, combineProviders, compareCandles, BinanceProvider, KrakenProvider } from 'tickwire';
+const vendor = defineProvider({
+  id: 'vendor', timeframes: ['1m', '1h', '1d'],
+  // Return the candles of [from, to]; tickwire sorts, trims to the query and sets `closed`.
+  getCandles: async (instrument, timeframe, { from, to, limit }) => fetchBarsSomehow(instrument.symbol, timeframe, from, to, limit),
+});
+console.log((await checkProvider(vendor, 'EUR/USD')).ok); // fix the wrapper until this is true
+const data = combineProviders({ providers: [new BinanceProvider(), new KrakenProvider()] }); // Kraken if Binance fails
+console.log(await compareCandles([new BinanceProvider(), { provider: new KrakenProvider(), instrument: 'BTC/USD' }], 'BTC/USDT', '1h'));
+```
+
+- Use only sources the trader has the right to use, through their official API or the trader's own files.
+- On the command line, put the definition as the default export of a `.mjs` file and pass `--plugin file.mjs` (see `examples/plugin-csv-candles.mjs` in the package): `tickwire check-provider vendor EUR/USD 1h --plugin vendor.mjs`.
+- `tickwire compare BTC/USD 1h binance:BTC/USDT coinbase kraken --since 3d` shows how far sources drift apart before you rely on one.
+- A broker's trade history: `registerFillSource('my-broker', async ({ from, to }) => fills)`, then `importFills('my-broker')`.
+
 ## Learn a trader's strategy
 
 The trader's history tells you how they actually trade. Import it, rebuild the round trips, put every entry and exit back in its market context, then ask the trader about the patterns you see.

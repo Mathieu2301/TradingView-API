@@ -34,7 +34,15 @@ export { BinanceProvider } from './providers/binance.js';
 export { CoinbaseProvider } from './providers/coinbase.js';
 export { KrakenProvider } from './providers/kraken.js';
 export { AlpacaProvider, alpacaTimeframe, type AlpacaOptions } from './providers/alpaca.js';
-export { createProvider, PROVIDER_IDS, type ProviderId } from './providers/create.js';
+export { createProvider, hasProvider, PROVIDER_IDS, type ProviderId } from './providers/create.js';
+
+export { defineProvider, type ProviderDefinition, type SourceCandle, type SourceCandleQuery } from './connect/define.js';
+export { isTransient, pollingStream, type PollingStreamOptions } from './connect/poll.js';
+export { registerProvider, registeredProviders, unregisterProvider, type ProviderFactory } from './connect/registry.js';
+export { combineProviders, type CombineOptions, type SourceEvent } from './connect/combine.js';
+export { compareCandles, type CandleComparison, type CompareOptions, type Divergence, type SourceComparison } from './connect/compare.js';
+export { candleProblems, checkProvider, type CheckProviderOptions, type ProviderCheck, type ProviderReport } from './connect/check.js';
+export { loadPlugin, usePlugin, type PluginRegistration, type TickwirePlugin } from './connect/plugin.js';
 
 export { ago, nextPeriod, periodFloor, resolveTime, type Duration } from './series/time.js';
 export { checkCandles, cleanCandles, type Gap, type SeriesReport } from './series/check.js';
@@ -75,7 +83,7 @@ export { BINANCE_CONVERT_START, binanceConvertFills, type BinanceConvertFillsOpt
 export { coinbaseFills, coinbaseSignature, type CoinbaseFillsOptions } from './history/import/coinbase.js';
 export { krakenFills, krakenSignature, type KrakenFillsOptions } from './history/import/kraken.js';
 export { alpacaFills, type AlpacaFillsOptions } from './history/import/alpaca.js';
-export { importFills, type ImportFillsOptions } from './history/import/index.js';
+export { fillVenues, importFills, registerFillSource, unregisterFillSource, type FillSource, type ImportFillsOptions } from './history/import/index.js';
 export { fillsFromCsv, fillsToCsv, parseAmount, parseCsv, type CsvImport, type CsvImportOptions, type CsvMapping } from './history/csv.js';
 export {
   defaultFeeValue,
