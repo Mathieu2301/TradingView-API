@@ -13,11 +13,36 @@ export type ImportFillsOptions = ImportOptions & {
   instruments?: InstrumentLike[];
 } & Partial<Omit<BinanceFillsOptions & BinanceConvertFillsOptions & CoinbaseFillsOptions & KrakenFillsOptions & AlpacaFillsOptions, 'instruments'>>;
 
+/** Reads a venue's fills; receives the options given to `importFills`. */
+export type FillSource = (options: ImportFillsOptions) => Promise<Fill[]>;
+
+const BUILT_IN_VENUES = ['binance', 'binance-convert', 'coinbase', 'kraken', 'alpaca'];
+const fillSources = new Map<string, FillSource>();
+
+/**
+ * Add a venue to `importFills` and `tickwire trades import`: a broker or exchange tickwire does not cover.
+ * The function returns the trader's fills; `from`, `to` and `instruments` are passed through.
+ */
+export function registerFillSource(venue: string, source: FillSource): void {
+  const key = venue.toLowerCase();
+  if (BUILT_IN_VENUES.includes(key)) throw new InvalidArgumentError(`"${key}" is a built-in venue: pick another name`);
+  fillSources.set(key, source);
+}
+
+export function unregisterFillSource(venue: string): boolean {
+  return fillSources.delete(venue.toLowerCase());
+}
+
+/** Built-in venues and those added with `registerFillSource`. */
+export function fillVenues(): string[] {
+  return [...BUILT_IN_VENUES, ...fillSources.keys()];
+}
+
 /**
  * The trader's fills from a venue, with their own read-only API key (read from the environment by default:
  * `BINANCE_API_KEY`/`BINANCE_API_SECRET`, `COINBASE_API_KEY`/`COINBASE_API_SECRET`/`COINBASE_API_PASSPHRASE`,
  * `KRAKEN_API_KEY`/`KRAKEN_API_SECRET`, `APCA_API_KEY_ID`/`APCA_API_SECRET_KEY`). `binance` reads spot trades,
- * `binance-convert` the conversions made with Binance Convert (same key).
+ * `binance-convert` the conversions made with Binance Convert (same key). Other venues: `registerFillSource`.
  */
 export function importFills(venue: string, options: ImportFillsOptions = {}): Promise<Fill[]> {
   const needInstruments = () => {
@@ -35,7 +60,10 @@ export function importFills(venue: string, options: ImportFillsOptions = {}): Pr
       return krakenFills(options);
     case 'alpaca':
       return alpacaFills(options);
-    default:
-      throw new InvalidArgumentError(`Unknown venue "${venue}" (expected binance, binance-convert, coinbase, kraken, alpaca, or a CSV file)`);
+    default: {
+      const source = fillSources.get(venue.toLowerCase());
+      if (source) return source(options);
+      throw new InvalidArgumentError(`Unknown venue "${venue}" (expected ${fillVenues().join(', ')}, or a CSV file)`);
+    }
   }
 }

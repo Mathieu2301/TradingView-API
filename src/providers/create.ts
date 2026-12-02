@@ -1,3 +1,4 @@
+import { registeredFactory, registeredProviders } from '../connect/registry.js';
 import { InvalidArgumentError } from '../core/errors.js';
 import type { Provider } from '../core/provider.js';
 import { AlpacaProvider, type AlpacaOptions } from './alpaca.js';
@@ -8,7 +9,15 @@ import { KrakenProvider } from './kraken.js';
 export const PROVIDER_IDS = ['binance', 'coinbase', 'kraken', 'alpaca'] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
-/** A provider by id. Alpaca reads `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` unless keys are passed. */
+/** `true` for a built-in id or one added with `registerProvider`. */
+export function hasProvider(id: string): boolean {
+  return (PROVIDER_IDS as readonly string[]).includes(id.toLowerCase()) || registeredFactory(id) !== undefined;
+}
+
+/**
+ * A provider by id: a built-in one, or a custom source added with `registerProvider`.
+ * Alpaca reads `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` unless keys are passed.
+ */
 export function createProvider(id: string, options: AlpacaOptions = {}): Provider {
   switch (id.toLowerCase()) {
     case 'binance':
@@ -19,7 +28,11 @@ export function createProvider(id: string, options: AlpacaOptions = {}): Provide
       return new KrakenProvider(options);
     case 'alpaca':
       return new AlpacaProvider(options);
-    default:
-      throw new InvalidArgumentError(`Unknown provider "${id}" (expected ${PROVIDER_IDS.join(', ')})`);
+    default: {
+      const factory = registeredFactory(id);
+      if (factory) return factory(options as Record<string, unknown>);
+      const known = [...PROVIDER_IDS, ...registeredProviders()];
+      throw new InvalidArgumentError(`Unknown provider "${id}" (expected ${known.join(', ')}, or register yours with registerProvider)`);
+    }
   }
 }

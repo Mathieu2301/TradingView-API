@@ -6,7 +6,7 @@ import type { Candle, Instrument } from '../core/types.js';
 import { atr } from '../indicators/atr.js';
 import { rsi } from '../indicators/rsi.js';
 import { sma } from '../indicators/sma.js';
-import { createProvider, PROVIDER_IDS } from '../providers/create.js';
+import { createProvider, hasProvider } from '../providers/create.js';
 import { loadCandles } from '../series/load.js';
 import type { CandleStore } from '../series/store.js';
 import { nextPeriod, periodFloor } from '../series/time.js';
@@ -265,7 +265,7 @@ export function addContext(
 
 export interface LoadContextOptions extends ContextOptions {
   /**
-   * Where candles come from. Default: the trip's own venue (`binance`, `coinbase`, `kraken`, `alpaca`).
+   * Where candles come from. Default: the trip's own venue (`binance`, `coinbase`, `kraken`, `alpaca`, or an id added with `registerProvider`).
    * Pass a provider, or a function, for trips imported from a CSV file or another venue. The function may also
    * return another instrument: Kraken only serves its latest 720 candles, so older Kraken trips can read
    * `{ provider: new CoinbaseProvider(), instrument: 'BTC/USD' }`.
@@ -291,7 +291,7 @@ function sourceFor(options: LoadContextOptions, trip: RoundTrip, cache: Map<stri
     const got = p(trip.instrument, trip.provider);
     return 'getCandles' in got ? { provider: got, instrument: trip.instrument } : got;
   }
-  if (!(PROVIDER_IDS as readonly string[]).includes(trip.provider)) {
+  if (!hasProvider(trip.provider)) {
     throw new InvalidArgumentError(`No candles provider for trips from "${trip.provider}": pass options.provider`);
   }
   let made = cache.get(trip.provider);

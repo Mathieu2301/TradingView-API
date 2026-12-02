@@ -1,6 +1,6 @@
 import { InvalidArgumentError } from '../core/errors.js';
 import { instrument as toInstrument } from '../core/instrument.js';
-import type { Instrument } from '../core/types.js';
+import type { AssetClass, Instrument } from '../core/types.js';
 
 /**
  * One execution of one of the trader's orders, the same shape whatever the venue or the source (API or CSV).
@@ -51,21 +51,27 @@ export function assetName(code: string, kraken = false): string {
 }
 
 export interface VenueSymbolOptions {
-  assetClass?: 'crypto' | 'stock';
+  assetClass?: AssetClass;
   /** Kraken's legacy asset codes (`XXBTZUSD`, `XETHZEUR`). */
   kraken?: boolean;
 }
 
 /**
- * Split a venue symbol into an instrument: `BTC-USD`, `BTC/USD`, `BTC_USD`, `BTCUSDT`, `XXBTZUSD`.
+ * Split a venue symbol into an instrument: `BTC-USD`, `BTC/USD`, `BTC_USD`, `BTCUSDT`, `XXBTZUSD`; with
+ * `assetClass: 'forex'`, `EURUSD`; futures (`ES@2026-12`, or any symbol with `assetClass: 'future'`) are kept whole.
  * Concatenated symbols are split on a known quote currency; pass `BASE/QUOTE` when it is ambiguous.
  */
 export function parseVenueSymbol(symbol: string, options: VenueSymbolOptions = {}): Instrument {
   const { assetClass, kraken = false } = options;
   const s = symbol.trim().toUpperCase();
+  if (s.includes('@') || assetClass === 'future') return toInstrument(s, { assetClass: 'future' });
   const parts = s.split(/[-/_ ]/).filter(Boolean);
   if (parts.length === 2) return toInstrument(`${assetName(parts[0]!, kraken)}/${assetName(parts[1]!, kraken)}`, { assetClass: assetClass ?? 'crypto' });
-  if (assetClass === 'stock') return toInstrument(s, { assetClass: 'stock' });
+  if (assetClass === 'stock') return toInstrument(s, { assetClass });
+  if (assetClass === 'forex') {
+    if (!/^[A-Z]{6}$/.test(s)) throw new InvalidArgumentError(`Cannot split "${symbol}" into a currency pair: pass it as BASE/QUOTE`);
+    return toInstrument(`${s.slice(0, 3)}/${s.slice(3)}`, { assetClass });
+  }
   const legacy = kraken ? /^([XZ][A-Z]{3})([XZ][A-Z]{3})$/.exec(s) : null;
   if (legacy) return toInstrument(`${assetName(legacy[1]!, true)}/${assetName(legacy[2]!, true)}`, { assetClass: 'crypto' });
   for (const q of QUOTES) {

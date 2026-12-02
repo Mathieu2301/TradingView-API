@@ -12,7 +12,12 @@ import { periodFloor } from './series/time.js';
 import { readFile } from 'node:fs/promises';
 import { fillsFromCsv, fillsToCsv } from './history/csv.js';
 import type { Fill } from './history/fill.js';
-import { importFills } from './history/import/index.js';
+import { fillVenues, importFills } from './history/import/index.js';
+import { checkProvider } from './connect/check.js';
+import { compareCandles } from './connect/compare.js';
+import { loadPlugin } from './connect/plugin.js';
+import { registeredProviders } from './connect/registry.js';
+import { PROVIDER_IDS } from './providers/create.js';
 
 const HELP = `tickwire: market data from the command line. Output is JSON on stdout; errors are JSON on stderr.
 
@@ -22,6 +27,12 @@ Usage:
   tickwire quote   <provider> <instrument>
   tickwire cache   path | clear [<provider> <instrument> <timeframe>]
   tickwire trades import <venue|file.csv> [--symbols BTC/USDT,ETH/USDT] [--since 1y] [--format json|jsonl|csv]
+  tickwire compare <instrument> <timeframe> <provider[:instrument]> <provider[:instrument]>... [--since 7d]
+  tickwire check-provider <provider> <instrument> [<timeframe>] [--stream]   does a source keep the contract?
+  tickwire providers                                                    built-in and plugin ids
+
+Custom sources: --plugin ./my-source.mjs (repeatable) or TICKWIRE_PLUGINS=a.mjs,b.mjs loads files whose
+default export is a provider definition ({ id, timeframes, getCandles }) or { providers, fillSources }.
 
 Providers: binance, coinbase, kraken, alpaca (APCA_API_KEY_ID / APCA_API_SECRET_KEY).
 Instruments: BTC/USDT, ETH/USD, AAPL. Timeframes: 1m 5m 15m 1h 4h 1d 1w 1M.
@@ -45,7 +56,9 @@ Examples:
   tickwire candles alpaca AAPL 1d --since 1y --format csv
   tickwire quote coinbase ETH/USD
   tickwire trades import kraken --since 1y --format csv > trades.csv
-  tickwire trades import binance-convert --format csv > conversions.csv`;
+  tickwire trades import binance-convert --format csv > conversions.csv
+  tickwire compare BTC/USD 1h binance:BTC/USDT coinbase kraken --since 3d
+  tickwire check-provider my-feed EUR/USD 1h --plugin ./my-feed.mjs`;
 
 function out(value: unknown) {
   process.stdout.write(JSON.stringify(value) + '\n');
@@ -182,12 +195,46 @@ async function tradesCommand(pos: string[], values: Values) {
   });
 }
 
+async function compareCommand(pos: string[], values: Values) {
+  const [, symbol, tf, ...sources] = args(pos, 5, 'compare <instrument> <timeframe> <provider[:instrument]> <provider[:instrument]>...');
+  parseTimeframe(tf!);
+  const list = sources.map((s) => {
+    const [id, sym] = s.split(':') as [string, string | undefined];
+    return { provider: createProvider(id), instrument: instrument(sym ?? symbol!) };
+  });
+  const r = await compareCandles(list, symbol!, tf as Timeframe, {
+    from: (values.since as string | undefined) ?? '7d',
+    ...(values.to !== undefined ? { to: values.to as string } : {}),
+  });
+  out({
+    ...r,
+    from: iso(r.from),
+    to: iso(r.to),
+    sources: r.sources.map((s) => ({ ...s, worst: s.worst.map((d) => ({ ...d, time: iso(d.time) })) })),
+  });
+}
+
+async function checkProviderCommand(pos: string[], values: Values) {
+  const [, providerId, symbol, tf] = args(pos, 3, 'check-provider <provider> <instrument> [<timeframe>]');
+  if (tf) parseTimeframe(tf);
+  const report = await checkProvider(createProvider(providerId!), symbol!, { ...(tf ? { timeframe: tf as Timeframe } : {}), ...(values.stream ? { stream: true } : {}) });
+  out(report);
+  if (!report.ok) process.exitCode = 1;
+}
+
+async function providersCommand() {
+  out({ builtIn: [...PROVIDER_IDS], plugins: registeredProviders(), fillVenues: fillVenues() });
+}
+
 const COMMANDS: Record<string, (pos: string[], values: Values) => Promise<void>> = {
   candles: candlesCommand,
   check: checkCommand,
   quote: quoteCommand,
   cache: cacheCommand,
   trades: tradesCommand,
+  compare: compareCommand,
+  'check-provider': checkProviderCommand,
+  providers: providersCommand,
 };
 
 async function main(argv: string[]) {
@@ -204,6 +251,8 @@ async function main(argv: string[]) {
       'cache-dir': { type: 'string' },
       symbols: { type: 'string' },
       paper: { type: 'boolean' },
+      stream: { type: 'boolean' },
+      plugin: { type: 'string', multiple: true },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -214,6 +263,8 @@ async function main(argv: string[]) {
   }
   const run = COMMANDS[command];
   if (!run) throw new InvalidArgumentError(`Unknown command "${command}". Run tickwire --help.`);
+  const plugins = [...(process.env['TICKWIRE_PLUGINS']?.split(',') ?? []), ...(values.plugin ?? [])].map((p) => p.trim()).filter(Boolean);
+  for (const path of plugins) await loadPlugin(path);
   await run(positionals, values);
 }
 

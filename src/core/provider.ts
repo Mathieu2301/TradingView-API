@@ -31,11 +31,17 @@ export interface ProviderCapabilities {
   readonly candlesFromTrades: boolean;
   /** Oldest data reachable by `getCandles`, when the provider caps history (Kraken: last 720 candles). */
   readonly maxHistoryCandles?: number;
+  /** `false` when `getQuote` is not available (unset: available). */
+  readonly quotes?: boolean;
+  /** `false` when `streamTrades` is not available (unset: available). */
+  readonly trades?: boolean;
+  /** `true` when `streamCandles` polls the history API instead of a push feed (sources made with `defineProvider`). */
+  readonly polledCandles?: boolean;
 }
 
 /** One interface for every market data source. */
 export interface Provider {
-  /** Stable id: `binance`, `coinbase`, `kraken`, `alpaca`. */
+  /** Stable id: `binance`, `coinbase`, `kraken`, `alpaca`, or a custom source's id (see `defineProvider`). */
   readonly id: string;
   readonly capabilities: ProviderCapabilities;
   /** Provider-native symbol for an instrument (`BTCUSDT`, `BTC-USD`…). */

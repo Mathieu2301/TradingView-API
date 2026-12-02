@@ -1,19 +1,24 @@
 /** Asset class of an instrument. */
-export type AssetClass = 'crypto' | 'stock';
+export type AssetClass = 'crypto' | 'stock' | 'forex' | 'future';
 
 /**
  * A tradable instrument, independent of any provider.
  *
- * Crypto pairs are written `BASE/QUOTE` (`BTC/USD`), stocks by their ticker (`AAPL`).
+ * Crypto and forex pairs are written `BASE/QUOTE` (`BTC/USD`, `EUR/USD` with `assetClass: 'forex'`), stocks by
+ * their ticker (`AAPL`), futures by their root and contract month (`ES@2026-12`; `ES` alone is the source's
+ * continuous or front contract).
  * Each provider translates this into its own native symbol; `native` overrides that translation.
  */
 export interface Instrument {
-  /** Canonical symbol: `BTC/USD` or `AAPL`. */
+  /** Canonical symbol: `BTC/USD`, `AAPL`, `ES@2026-12`. */
   readonly symbol: string;
+  /** First currency of a pair, the ticker of a stock, the root of a future (`ES`). */
   readonly base: string;
-  /** Quote currency. Stocks default to `USD`. */
+  /** Quote currency. Stocks and futures default to `USD`. */
   readonly quote: string;
   readonly assetClass: AssetClass;
+  /** Futures: contract month `YYYY-MM` (or expiry date `YYYY-MM-DD`). Unset for a continuous contract. */
+  readonly expiry?: string;
   /** Provider-native symbol, used as is when set (for example `XBTUSD` on Kraken). */
   readonly native?: string;
 }

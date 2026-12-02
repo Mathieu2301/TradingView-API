@@ -85,10 +85,42 @@ retries a ban, and reconnects WebSocket streams with exponential backoff. You ca
   requires 30 days' written notice to Alpaca; Alpaca data may not be redistributed.
 - **API docs:** <https://docs.alpaca.markets/docs/about-market-data-api>
 
-## Adding a provider
+## Your own sources
 
-A provider implements the `Provider` interface (`src/core/provider.ts`). Before adding one, check that it
-offers an official, documented API whose terms allow use through a client library, note those terms here,
+Any source of candles can be plugged in: a broker's API, a data vendor, your own files. You are responsible
+for having the right to use that source, under its own terms.
+
+- **`defineProvider({ id, timeframes, getCandles })`** turns a function that returns candles into a full
+  `Provider`. Candles are then sorted, de-duplicated, trimmed to the query and marked `closed`. Without
+  `streamCandles`, live candles come from polling `getCandles` (every sixth of the timeframe, between 5 s
+  and 60 s; set `pollMs` to change it), so `liveCandles`, `watch`, the cache and trade context work with it.
+  `getQuote` and `streamTrades` are optional; `capabilities.quotes`, `trades` and `polledCandles` say what is
+  there. Throw tickwire errors (`NetworkError`, `RateLimitError`…) to keep retries working; anything else
+  becomes a `ProviderError`.
+- **`registerProvider(source)`** makes the id usable wherever an id is accepted (`createProvider`, trade context).
+  On the command line, `--plugin ./file.mjs` (or `TICKWIRE_PLUGINS=a.mjs,b.mjs`) loads a file whose default
+  export is a definition, or `{ providers, fillSources }`. Only files you name are loaded. A plugin needs no
+  import from tickwire: see [examples/plugin-csv-candles.mjs](../examples/plugin-csv-candles.mjs).
+- **`registerFillSource(venue, fn)`** adds a venue to `importFills` and `tickwire trades import`.
+- **`checkProvider(provider, instrument)`** (`tickwire check-provider`) checks against the live source that it
+  keeps the contract: ascending, aligned, consistent candles; `from`, `to` and `limit` honoured; stable history;
+  timeframes and quotes as declared. Run it before trusting a new source.
+
+### Several sources
+
+- **`combineProviders({ providers, route })`**: one provider in front of several. `route` picks the source(s)
+  per instrument; on a failure (network, rate limit, unknown symbol, unsupported timeframe) the next one is
+  tried, and `onSource` tells which one answered. Each answer comes from a single source: prices are never
+  averaged across venues. Live feeds use the first source able to serve them. With a cache, give each
+  combination its own `id`, since its candles may come from different venues.
+- **`compareCandles([a, b, …], instrument, timeframe)`** (`tickwire compare`) lines up the closed candles of
+  several sources against the first: missing periods, close differences (mean, max, beyond a tolerance) and
+  volume ratio. Venues differ a little on price and a lot on volume; a large price gap is a data problem.
+
+### Adding a built-in provider
+
+A built-in provider implements the `Provider` interface (`src/core/provider.ts`). Before adding one, check that
+it offers an official, documented API whose terms allow use through a client library, note those terms here,
 and record test fixtures from it with `scripts/record-fixtures.mjs` so that the test suite stays offline.
 
 ## Trade history (the trader's own account)

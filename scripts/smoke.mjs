@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { AlpacaProvider, addContext, backtest, BinanceProvider, binanceSignature, checkCandles, CoinbaseProvider, fillsFromCsv, groupBy, KrakenProvider, krakenSignature, loadCandles, macd, MemoryStore, roundTrips, rsi, SMA, instrument } from 'tickwire';
+import { AlpacaProvider, addContext, backtest, BinanceProvider, binanceSignature, checkCandles, CoinbaseProvider, fillsFromCsv, groupBy, KrakenProvider, krakenSignature, loadCandles, macd, MemoryStore, roundTrips, rsi, SMA, instrument, defineProvider, combineProviders, checkProvider, registerProvider, createProvider } from 'tickwire';
 
 const rows = JSON.parse(readFileSync(new URL('../tests/fixtures/binance/klines-1h.json', import.meta.url), 'utf8'));
 const candles = rows.map((r) => ({ time: r[0], open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5], closed: true }));
@@ -32,6 +32,16 @@ assert.equal(trips.length, 1);
 const [rich] = addContext(trips, { 'BTC/USDT': candles });
 assert.equal(rich.context.entry.bars, 30);
 assert.equal(groupBy([rich], 'side')[0].count, 1);
+// Custom sources: defineProvider, registry, combine, contract check.
+const now = candles.at(-1).time + 3_600_000 * 2;
+const own = defineProvider({ id: 'smoke-feed', timeframes: ['1h'], getCandles: async () => candles, clock: { now: () => now, sleep: async () => {} } });
+registerProvider(own);
+assert.equal((await createProvider('smoke-feed').getCandles('BTC/USDT', '1h', { limit: 5 })).length, 5);
+const down = defineProvider({ id: 'down', timeframes: ['1h'], getCandles: async () => { throw new Error('down'); } });
+assert.equal((await combineProviders({ providers: [down, own] }).getCandles('BTC/USDT', '1h', { limit: 3 })).length, 3);
+assert.equal((await checkProvider(own, 'BTC/USDT')).ok, true);
+const plugin = execFileSync(process.execPath, [new URL('../dist/cli.js', import.meta.url).pathname, 'providers', '--plugin', new URL('../examples/plugin-csv-candles.mjs', import.meta.url).pathname], { encoding: 'utf8' });
+assert.deepEqual(JSON.parse(plugin).plugins, ['csv-files']);
 const help = execFileSync(process.execPath, [new URL('../dist/cli.js', import.meta.url).pathname, '--help'], { encoding: 'utf8' });
 assert.match(help, /tickwire candles/);
 assert.match(help, /tickwire trades import/);

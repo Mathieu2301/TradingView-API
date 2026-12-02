@@ -171,6 +171,9 @@ More in [`examples/`](../examples).
 | `KrakenProvider` | no | crypto spot (latest 720 candles per timeframe) | trades, candles |
 | `AlpacaProvider` | free Alpaca key (`APCA_API_KEY_ID`, `APCA_API_SECRET_KEY`) | US stocks, IEX feed on the free plan | trades, 1-minute bars |
 
+Other sources (a broker, a data vendor, your own files) plug in with `defineProvider`, and several sources can be
+combined or compared: see [Your own sources](providers.md#your-own-sources).
+
 **Your use of each source is governed by that provider's terms, not by TickWire.** Most of them limit market data to personal, research or internal use, forbid redistributing it, and are not available in every country. TickWire hosts and redistributes no data, and is not affiliated with or endorsed by any provider. Read [docs/providers.md](providers.md) for each provider's endpoints, rate limits and terms before you use it.
 
 ## Errors

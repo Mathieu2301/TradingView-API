@@ -11,7 +11,7 @@ Install with `npm install tickwire` (or `bun add tickwire`); the `tickwire` comm
   - Alpaca needs the user's key in `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY`.
   - Importing the trader's own history needs their read-only key for that venue (see below).
   - Data is for the user's own use: never redistribute it. Each provider's terms are in [providers.md](providers.md).
-- **Instruments.** Crypto pairs are written `BASE/QUOTE` (`BTC/USDT` on Binance, `BTC/USD` on Coinbase and Kraken). Stocks are written by ticker (`AAPL`, Alpaca).
+- **Instruments.** Crypto pairs are written `BASE/QUOTE` (`BTC/USDT` on Binance, `BTC/USD` on Coinbase and Kraken). Stocks are written by ticker (`AAPL`, Alpaca). For your own sources: forex pairs are `instrument('EUR/USD', { assetClass: 'forex' })`, futures `ES@2026-12` (root and contract month; `ES` alone is the source's continuous contract). Shorts are allowed by default on stocks, forex and futures, not on crypto.
 - **Timeframes:** `1m 5m 15m 1h 4h 1d 1w 1M`. Durations for ranges: `90m 12h 7d 2w 6mo 1y`.
 - **Times are milliseconds since the epoch, in UTC.** A candle's `time` is its open time, and `closed: false` means it is still forming.
 - **Keep outputs small.** Print summaries (last value, counts, extremes), not thousands of candles.
@@ -74,6 +74,27 @@ console.log(result.metrics);
 ```
 
 The strategy only sees closed candles, and orders fill at the next candle's open. Default fees are 0.1 %, and default slippage is 0.05 %.
+
+**Another source, or several**
+
+The trader may use a broker or a data vendor TickWire does not cover. Wrap it in a few lines, check it, then use it like any provider:
+
+```ts
+import { defineProvider, checkProvider, combineProviders, compareCandles, BinanceProvider, KrakenProvider } from 'tickwire';
+const vendor = defineProvider({
+  id: 'vendor', timeframes: ['1m', '1h', '1d'],
+  // Return the candles of [from, to]; tickwire sorts, trims to the query and sets `closed`.
+  getCandles: async (instrument, timeframe, { from, to, limit }) => fetchBarsSomehow(instrument.symbol, timeframe, from, to, limit),
+});
+console.log((await checkProvider(vendor, 'EUR/USD')).ok); // fix the wrapper until this is true
+const data = combineProviders({ providers: [new BinanceProvider(), new KrakenProvider()] }); // Kraken if Binance fails
+console.log(await compareCandles([new BinanceProvider(), { provider: new KrakenProvider(), instrument: 'BTC/USD' }], 'BTC/USDT', '1h'));
+```
+
+- Use only sources the trader has the right to use, through their official API or the trader's own files.
+- On the command line, put the definition as the default export of a `.mjs` file and pass `--plugin file.mjs` (see `examples/plugin-csv-candles.mjs` in the package): `tickwire check-provider vendor EUR/USD 1h --plugin vendor.mjs`.
+- `tickwire compare BTC/USD 1h binance:BTC/USDT coinbase kraken --since 3d` shows how far sources drift apart before you rely on one.
+- A broker's trade history: `registerFillSource('my-broker', async ({ from, to }) => fills)`, then `importFills('my-broker')`.
 
 ## Learn a trader's strategy
 
