@@ -158,7 +158,7 @@ const rich = await loadTripContext(trips, { timeframe: '1h' }); // trend, RSI, A
 console.table(groupBy(rich, 'context.entry.hour'));
 ```
 
-CSV exports work too: `fillsFromCsv(text)`. The recipe in [agents.md](agents.md#learn-a-traders-strategy) goes further.
+On Binance, trades made with Convert come from `importFills('binance-convert')` (same key). CSV exports work too: `fillsFromCsv(text)`. The recipe in [agents.md](agents.md#learn-a-traders-strategy) goes further.
 
 More in [`examples/`](../examples).
 

@@ -85,6 +85,7 @@ The trader's history tells you how they actually trade. Import it, rebuild the r
 import { importFills, fillsFromCsv } from 'tickwire';
 const fills = await importFills('kraken', { from: '2y' });              // KRAKEN_API_KEY / KRAKEN_API_SECRET
 // importFills('binance', { instruments: ['BTC/USDT', 'ETH/USDT'] })    BINANCE_API_KEY / BINANCE_API_SECRET
+// importFills('binance-convert')                                       same key: Binance Convert conversions
 // importFills('coinbase', { instruments: ['BTC/USD'] })                COINBASE_API_KEY / _SECRET / _PASSPHRASE
 // importFills('alpaca', { from: '1y' })                                APCA_API_KEY_ID / APCA_API_SECRET_KEY
 const { fills: fromFile, skipped } = fillsFromCsv(await readFile('trades.csv', 'utf8')); // node:fs/promises
@@ -92,6 +93,7 @@ const { fills: fromFile, skipped } = fillsFromCsv(await readFile('trades.csv', '
 
 Shell: `tickwire trades import kraken --since 2y --format csv > trades.csv` saves them once.
 - Ask for a **read-only** key. Never ask for a key that can trade or withdraw for this.
+- Binance: many retail traders buy and sell through **Convert** in the app, not through spot orders, so `binance` finds nothing. Import `binance-convert` too and merge with `sortFills([...spot, ...converted])`. Each conversion is a fill on a pair with a usual quote (`USDT`, `USDC`, `EUR`…); pass `instruments` to keep some pairs only.
 - CSV: Binance, Coinbase and Kraken exports are recognized by their headers. Other files are matched by usual column names. Pass `mapping: { time: 'When', size: 'Qty' }` when that fails, and `instrument: 'AAPL'` for a per-symbol file. Times without a zone are read as UTC (`utcOffsetMinutes` otherwise). Check `skipped`.
 
 **2. Rebuild round trips.**

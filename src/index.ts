@@ -71,6 +71,7 @@ export {
 export { assetName, parseVenueSymbol, sortFills, type Fill, type FillQuery, type VenueSymbolOptions } from './history/fill.js';
 export type { ImportOptions } from './history/import/common.js';
 export { binanceFills, binanceSignature, type BinanceFillsOptions } from './history/import/binance.js';
+export { BINANCE_CONVERT_START, binanceConvertFills, type BinanceConvertFillsOptions } from './history/import/binance-convert.js';
 export { coinbaseFills, coinbaseSignature, type CoinbaseFillsOptions } from './history/import/coinbase.js';
 export { krakenFills, krakenSignature, type KrakenFillsOptions } from './history/import/kraken.js';
 export { alpacaFills, type AlpacaFillsOptions } from './history/import/alpaca.js';

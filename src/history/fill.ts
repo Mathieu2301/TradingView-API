@@ -39,7 +39,8 @@ export interface FillQuery {
   onPage?: (page: { fills: number; total: number }) => void;
 }
 
-const QUOTES = ['FDUSD', 'USDT', 'USDC', 'TUSD', 'BUSD', 'DAI', 'USD', 'EUR', 'GBP', 'JPY', 'CAD', 'CHF', 'AUD', 'TRY', 'BRL', 'BTC', 'ETH', 'BNB'];
+/** Usual quote currencies, most common first. */
+export const QUOTES: readonly string[] = ['FDUSD', 'USDT', 'USDC', 'TUSD', 'BUSD', 'DAI', 'USD', 'EUR', 'GBP', 'JPY', 'CAD', 'CHF', 'AUD', 'TRY', 'BRL', 'BTC', 'ETH', 'BNB'];
 const ALIASES: Record<string, string> = { XBT: 'BTC', XDG: 'DOGE' };
 
 /** Venue asset code to its common name (`XBT` → `BTC`; with `kraken`, `XXBT` → `BTC` and `ZUSD` → `USD`). */

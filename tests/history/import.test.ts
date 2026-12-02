@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alpacaFills,
   AuthenticationError,
+  binanceConvertFills,
   binanceFills,
   binanceSignature,
   coinbaseFills,
@@ -102,6 +103,126 @@ describe('binanceFills', () => {
     await expect(binanceFills({ instruments: ['BTC/USDT'], apiKey: 'k', fetch: mockFetch([]).fetch })).rejects.toThrow(/BINANCE_API_SECRET/);
     const m = mockFetch([{ match: 'myTrades', status: 401, body: { code: -2015, msg: 'Invalid API-key, IP, or permissions for action.' } }]);
     await expect(binanceFills({ ...opts, instruments: ['BTC/USDT'], fetch: m.fetch, clock: clock() })).rejects.toBeInstanceOf(AuthenticationError);
+  });
+});
+
+describe('binanceConvertFills', () => {
+  const opts = { apiKey: 'k', apiSecret: 'NhqPtmdSJYdKjVHjA7PZj4Mge3R5YNiP1e3UZjInClVN65XAbvqqM6A7H5fATj0j' };
+  const DAY = 86_400_000;
+  const row = (over: Record<string, unknown>) => ({
+    quoteId: 'q',
+    orderId: 1,
+    orderStatus: 'SUCCESS',
+    fromAsset: 'USDT',
+    fromAmount: '100',
+    toAsset: 'BTC',
+    toAmount: '0.001',
+    ratio: '0.00001',
+    inverseRatio: '100000',
+    createTime: Date.UTC(2026, 0, 2),
+    ...over,
+  });
+  const page = (list: unknown[], moreData = false) => ({ list, startTime: 0, endTime: 0, limit: 1000, moreData });
+  const params = (url: string) => new URL(url).searchParams;
+
+  it('signs tradeFlow and maps the documented example to a buy', async () => {
+    const m = mockFetch([{ match: 'convert/tradeFlow', body: fixture('history/binance-convert-tradeflow.json') }]);
+    const from = Date.UTC(2021, 5, 1);
+    const fills = await binanceConvertFills({ ...opts, from, to: from + 29 * DAY, fetch: m.fetch, clock: clock() });
+    expect(fills).toHaveLength(1);
+    const f = fills[0]!;
+    expect(f).toMatchObject({ provider: 'binance-convert', side: 'buy', size: 0.06154036, fee: 0, time: 1624248872184, id: 'f3b91c525b2644c7bc1e1cd31b6e1aa6' });
+    expect(f.instrument).toMatchObject({ symbol: 'BNB/USDT', assetClass: 'crypto' });
+    expect(f.price).toBeCloseTo(324.99, 2);
+    expect(f.orderId).toBeUndefined(); // int64 past 2^53: not exact once parsed
+    const call = m.calls[0]!;
+    expect(call.headers['x-mbx-apikey']).toBe('k');
+    const q = params(call.url);
+    expect(q.get('startTime')).toBe(String(from));
+    expect(q.get('endTime')).toBe(String(from + 29 * DAY));
+    expect(q.get('limit')).toBe('1000');
+    const signed = call.url.split('?')[1]!.replace(/&signature=.*$/, '');
+    expect(q.get('signature')).toBe(createHmac('sha256', opts.apiSecret).update(signed).digest('hex'));
+  });
+
+  it('walks the range in windows of at most 30 days', async () => {
+    const m = mockFetch([{ match: 'convert/tradeFlow', body: page([]), repeat: true }]);
+    const from = Date.UTC(2026, 0, 1);
+    const to = Date.UTC(2026, 2, 15);
+    await binanceConvertFills({ ...opts, from, to, fetch: m.fetch, clock: clock() });
+    const windows = m.calls.map((c) => [Number(params(c.url).get('startTime')), Number(params(c.url).get('endTime'))] as const);
+    expect(windows).toHaveLength(3);
+    expect(windows[0]![0]).toBe(from);
+    expect(windows.at(-1)![1]).toBe(to);
+    for (const [i, [s, e]] of windows.entries()) {
+      expect(e - s).toBeLessThan(30 * DAY);
+      if (i > 0) expect(s).toBe(windows[i - 1]![1] + 1);
+    }
+  });
+
+  it('starts in 2019 by default', async () => {
+    const m = mockFetch([{ match: 'convert/tradeFlow', body: page([]), repeat: true }]);
+    await binanceConvertFills({ ...opts, fetch: m.fetch, clock: clock() });
+    expect(params(m.calls[0]!.url).get('startTime')).toBe(String(Date.UTC(2019, 0, 1)));
+    expect(m.calls).toHaveLength(Math.ceil((NOW - Date.UTC(2019, 0, 1) + 1) / (30 * DAY)));
+  });
+
+  it('keeps completed conversions only, once, inside the range', async () => {
+    const from = Date.UTC(2026, 0, 1);
+    const m = mockFetch([
+      {
+        match: 'convert/tradeFlow',
+        body: page([
+          row({ quoteId: 'ok' }),
+          row({ quoteId: 'ok' }),
+          row({ quoteId: 'pending', orderStatus: 'PROCESS' }),
+          row({ quoteId: 'failed', orderStatus: 'FAIL' }),
+          row({ quoteId: 'early', createTime: from - 1 }),
+        ]),
+      },
+    ]);
+    const fills = await binanceConvertFills({ ...opts, from, to: from + DAY * 10, fetch: m.fetch, clock: clock() });
+    expect(fills.map((f) => f.id)).toEqual(['ok']);
+    expect(fills[0]).toMatchObject({ side: 'buy', size: 0.001, price: 100000, orderId: '1' });
+  });
+
+  it('splits a window that holds more than one page', async () => {
+    const from = Date.UTC(2026, 0, 1);
+    const to = from + 10 * DAY;
+    const mid = from + 5 * DAY;
+    const m = mockFetch([
+      { match: `startTime=${from}&endTime=${to}`, body: page([row({ quoteId: 'a' })], true) },
+      { match: `startTime=${from}&endTime=${mid}`, body: page([row({ quoteId: 'a', createTime: from + DAY })]) },
+      { match: `startTime=${mid + 1}&endTime=${to}`, body: page([row({ quoteId: 'b', createTime: from + 6 * DAY })]) },
+    ]);
+    const fills = await binanceConvertFills({ ...opts, from, to, fetch: m.fetch, clock: clock() });
+    expect(m.calls).toHaveLength(3);
+    expect(fills.map((f) => f.id)).toEqual(['a', 'b']);
+  });
+
+  it('orients conversions on a quote currency or on the given pairs', async () => {
+    const list = [
+      row({ quoteId: 'sell', fromAsset: 'BTC', fromAmount: '0.5', toAsset: 'USDT', toAmount: '50000' }),
+      row({ quoteId: 'alt', fromAsset: 'SOL', fromAmount: '10', toAsset: 'ADA', toAmount: '4000', createTime: Date.UTC(2026, 0, 3) }),
+    ];
+    const range = { from: Date.UTC(2026, 0, 1), to: Date.UTC(2026, 0, 20) };
+    const auto = await binanceConvertFills({ ...opts, ...range, fetch: mockFetch([{ match: 'tradeFlow', body: page(list) }]).fetch, clock: clock() });
+    expect(auto[0]).toMatchObject({ id: 'sell', side: 'sell', size: 0.5, price: 100000, instrument: expect.objectContaining({ symbol: 'BTC/USDT' }) });
+    expect(auto[1]).toMatchObject({ id: 'alt', side: 'buy', size: 4000, price: 0.0025, instrument: expect.objectContaining({ symbol: 'ADA/SOL' }) });
+
+    const custom = await binanceConvertFills({ ...opts, ...range, quoteAssets: ['ADA'], fetch: mockFetch([{ match: 'tradeFlow', body: page(list) }]).fetch, clock: clock() });
+    expect(custom[1]).toMatchObject({ side: 'sell', size: 10, price: 400, instrument: expect.objectContaining({ symbol: 'SOL/ADA' }) });
+
+    const only = await binanceConvertFills({ ...opts, ...range, instruments: ['USDT/BTC'], fetch: mockFetch([{ match: 'tradeFlow', body: page(list) }]).fetch, clock: clock() });
+    expect(only).toHaveLength(1);
+    expect(only[0]).toMatchObject({ side: 'buy', size: 50000, price: 0.00001, instrument: expect.objectContaining({ symbol: 'USDT/BTC' }) });
+  });
+
+  it('rejects unexpected payloads and refused keys', async () => {
+    const range = { from: Date.UTC(2026, 0, 1), to: Date.UTC(2026, 0, 2) };
+    await expect(binanceConvertFills({ ...opts, ...range, fetch: mockFetch([{ match: 'tradeFlow', body: [] }]).fetch, clock: clock() })).rejects.toThrow(/unexpected tradeFlow payload/);
+    const m = mockFetch([{ match: 'tradeFlow', status: 401, body: { code: -2015, msg: 'Invalid API-key, IP, or permissions for action.' } }]);
+    await expect(binanceConvertFills({ ...opts, ...range, fetch: m.fetch, clock: clock() })).rejects.toBeInstanceOf(AuthenticationError);
   });
 });
 
@@ -207,6 +328,8 @@ describe('importFills', () => {
   it('dispatches and checks instruments', async () => {
     expect(() => importFills('binance', { apiKey: 'k', apiSecret: 's' })).toThrow(/instruments/);
     expect(() => importFills('ftx')).toThrow(InvalidArgumentError);
+    const c = mockFetch([{ match: 'convert/tradeFlow', body: fixture('history/binance-convert-tradeflow.json') }]);
+    expect(await importFills('binance-convert', { apiKey: 'k', apiSecret: 's', from: Date.UTC(2021, 5, 1), to: Date.UTC(2021, 5, 30), fetch: c.fetch, clock: clock() })).toHaveLength(1);
     const m = mockFetch([{ match: 'TradesHistory', body: fixture('history/kraken-trades-history.json') }]);
     expect(await importFills('kraken', { apiKey: 'k', apiSecret: 'a2V5', fetch: m.fetch, clock: clock() })).toHaveLength(2);
   });
