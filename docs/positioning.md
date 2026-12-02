@@ -83,7 +83,7 @@ TickWire aims to replace the stack an agent would otherwise patch together: CCXT
 | Series: backfill + live + gap repair + local cache | done (`loadCandles`, `liveCandles`, `checkCandles`, `FileStore`) | |
 | Watchers (long-running conditions, events) | done (`watch`, `appendJsonl`, `postJson`) | |
 | Trade history: fills from Binance, Coinbase, Kraken, Alpaca and CSV exports; round trips; market context at entry and exit; grouped stats and a chronological split | done in 0.2 (`importFills`, `fillsFromCsv`, `roundTrips`, `loadTripContext`, `groupBy`, `chronologicalSplit`) | importers checked against live accounts; more venues as traders bring them |
-| Own sources: plug in any data source or broker history, combine sources with routing and fallback, compare them, check a source against the contract | done in 0.3 (`defineProvider`, `registerProvider`, `--plugin`, `registerFillSource`, `combineProviders`, `compareCandles`, `checkProvider`) | paper/demo orders behind the guard; Interactive Brokers; OANDA and cTrader |
+| Own sources: plug in any data source or broker history, combine sources with routing and fallback, compare them, check a source against the contract | done in 0.3 (`defineProvider`, `registerProvider`, `--plugin`, `registerFillSource`, `combineProviders`, `compareCandles`, `checkProvider`); forex and future instruments (`ES@2026-12`) | paper/demo orders behind the guard; Interactive Brokers; OANDA and cTrader |
 | Agent guide in the package | done ([agents.md](agents.md)) | |
 | SVG charts, instrument search | | second |
 | Small CLI (candles, check, quote, cache, trades import, compare, check-provider, `--plugin`) | done | |

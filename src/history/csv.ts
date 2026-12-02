@@ -1,6 +1,6 @@
 import { InvalidArgumentError } from '../core/errors.js';
 import { instrument as toInstrument, type InstrumentLike } from '../core/instrument.js';
-import type { Instrument } from '../core/types.js';
+import type { AssetClass, Instrument } from '../core/types.js';
 import { parseVenueSymbol, sortFills, type Fill } from './fill.js';
 
 /** Fields of a fill, and the CSV column that holds each one. */
@@ -24,7 +24,7 @@ export interface CsvImportOptions {
   /** Instrument of every row, when the file has no symbol column (a per-symbol export). */
   instrument?: InstrumentLike;
   /** Asset class of symbols without a separator (`AAPL` vs `BTCUSDT`). Default: guessed per symbol. */
-  assetClass?: 'crypto' | 'stock';
+  assetClass?: AssetClass;
   /** Offset of times written without a zone, in minutes east of UTC (default 0: UTC). */
   utcOffsetMinutes?: number;
   /** Column separator (default: detected among `,`, `;` and tab). */

@@ -11,7 +11,7 @@ Install with `npm install tickwire` (or `bun add tickwire`); the `tickwire` comm
   - Alpaca needs the user's key in `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY`.
   - Importing the trader's own history needs their read-only key for that venue (see below).
   - Data is for the user's own use: never redistribute it. Each provider's terms are in [providers.md](providers.md).
-- **Instruments.** Crypto pairs are written `BASE/QUOTE` (`BTC/USDT` on Binance, `BTC/USD` on Coinbase and Kraken). Stocks are written by ticker (`AAPL`, Alpaca).
+- **Instruments.** Crypto pairs are written `BASE/QUOTE` (`BTC/USDT` on Binance, `BTC/USD` on Coinbase and Kraken). Stocks are written by ticker (`AAPL`, Alpaca). For your own sources: forex pairs are `instrument('EUR/USD', { assetClass: 'forex' })`, futures `ES@2026-12` (root and contract month; `ES` alone is the source's continuous contract). Shorts are allowed by default on stocks, forex and futures, not on crypto.
 - **Timeframes:** `1m 5m 15m 1h 4h 1d 1w 1M`. Durations for ranges: `90m 12h 7d 2w 6mo 1y`.
 - **Times are milliseconds since the epoch, in UTC.** A candle's `time` is its open time, and `closed: false` means it is still forming.
 - **Keep outputs small.** Print summaries (last value, counts, extremes), not thousands of candles.

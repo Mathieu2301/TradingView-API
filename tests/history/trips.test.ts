@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fillsFromCsv, fillsToCsv, instrument, InvalidArgumentError, parseAmount, parseCsv, roundTrips, type Fill } from '../../src/index.js';
+import { fillsFromCsv, fillsToCsv, instrument, InvalidArgumentError, parseAmount, parseCsv, parseVenueSymbol, roundTrips, type Fill } from '../../src/index.js';
 
 const T = Date.UTC(2026, 0, 5, 10);
 const M = 60_000;
@@ -55,6 +55,18 @@ describe('roundTrips', () => {
     expect(unmatched).toHaveLength(1);
     expect(open[0]).toMatchObject({ side: 'long', size: 2, entryPrice: 90 });
     expect(roundTrips([fill('sell', 100, 1, 0), fill('buy', 90, 1, 1)], { allowShort: true }).trips[0]!.pnl).toBeCloseTo(10);
+  });
+
+  it('allows shorts on forex and futures by default, reads their venue symbols', () => {
+    const eur = parseVenueSymbol('eurusd', { assetClass: 'forex' });
+    expect(eur).toMatchObject({ symbol: 'EUR/USD', assetClass: 'forex' });
+    expect(parseVenueSymbol('ES@2026-12')).toMatchObject({ symbol: 'ES@2026-12', assetClass: 'future', expiry: '2026-12' });
+    expect(parseVenueSymbol('ESZ6', { assetClass: 'future' })).toMatchObject({ symbol: 'ESZ6', assetClass: 'future' });
+    expect(() => parseVenueSymbol('EURO', { assetClass: 'forex' })).toThrow(InvalidArgumentError);
+    const es = instrument('ES@2026-12');
+    const f = (side: 'buy' | 'sell', price: number, m: number, i = es) => fill(side, price, 1, m, { provider: 'ibkr', instrument: i, feeAsset: 'USD' });
+    expect(roundTrips([f('sell', 6000, 0), f('buy', 5990, 1)]).trips[0]).toMatchObject({ side: 'short', grossPnl: 10 });
+    expect(roundTrips([f('sell', 1.1, 0, eur), f('buy', 1.09, 1, eur)]).trips[0]!.side).toBe('short');
   });
 
   it('converts base fees, counts fees it cannot price', () => {

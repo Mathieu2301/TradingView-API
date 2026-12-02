@@ -53,7 +53,7 @@ export interface OpenPosition {
 
 export interface RoundTripOptions {
   /**
-   * Allow short positions. Default: `true` for stocks, `false` for crypto (spot accounts cannot short):
+   * Allow short positions. Default: `true` for stocks, forex and futures, `false` for crypto (spot accounts cannot short):
    * without shorts, a sell while flat is an exit of a position bought before the history starts,
    * and is reported in `unmatched`.
    */
@@ -210,7 +210,7 @@ export function roundTrips(fills: Iterable<Fill>, options: RoundTripOptions = {}
     const key = `${fill.provider}\u0000${fill.instrument.symbol}`;
     let ledger = ledgers.get(key);
     if (!ledger) {
-      const shorts = typeof allowShort === 'function' ? allowShort(fill.instrument) : (allowShort ?? fill.instrument.assetClass === 'stock');
+      const shorts = typeof allowShort === 'function' ? allowShort(fill.instrument) : (allowShort ?? fill.instrument.assetClass !== 'crypto');
       ledger = { book: undefined, rank: 0, shorts };
       ledgers.set(key, ledger);
     }
