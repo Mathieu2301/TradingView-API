@@ -2,6 +2,7 @@ Trade history fixtures, built from the example payloads of each venue's official
 (no live key was available). Values are the documentation's, not recorded account data:
 
 - `binance-mytrades.json`: Binance Spot API, `GET /api/v3/myTrades` response example.
+- `binance-convert-tradeflow.json`: Binance Convert API, `GET /sapi/v1/convert/tradeFlow` response example.
 - `coinbase-fills.json`: Coinbase Exchange API, `GET /fills` response example (YAML in the docs, same keys and values).
 - `kraken-trades-history.json`: Kraken Spot REST, `POST /0/private/TradesHistory` response example.
 - `alpaca-fills.json`: Alpaca Trading API, account activity `FILL` examples (API reference and account activities guide).

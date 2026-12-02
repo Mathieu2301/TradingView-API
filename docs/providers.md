@@ -95,17 +95,24 @@ and record test fixtures from it with `scripts/record-fixtures.mjs` so that the 
 
 `importFills` and the per-venue importers read the trader's own executions with the trader's own key. Use a
 **read-only** key: TickWire never places orders or moves funds with it. Each endpoint below was checked against
-the venue's official API reference on 2026-12-01. The importers are tested against the documentation's examples,
-not yet against live accounts.
+the venue's official API reference on 2026-12-01 (Binance Convert on 2026-12-02). The importers are tested
+against the documentation's examples; Binance (signature) and Binance Convert were also run on a live account.
 
 | Venue | Endpoint | Auth | Paging | Key permission |
 |---|---|---|---|---|
 | Binance | `GET /api/v3/myTrades` (weight 20) | `X-MBX-APIKEY` + HMAC-SHA256 `signature` | by trade id (`fromId`), 1 000 per page, one symbol at a time | reading only |
+| Binance Convert | `GET /sapi/v1/convert/tradeFlow` (weight 3 000, UID) | same as Binance | 30-day windows (`startTime`/`endTime`), 1 000 per call; a fuller window is split | reading only |
 | Coinbase Exchange | `GET /fills` | `CB-ACCESS-KEY/SIGN/TIMESTAMP/PASSPHRASE` (HMAC-SHA256) | `after` cursor from `CB-AFTER`, one product at a time | view |
 | Kraken | `POST /0/private/TradesHistory` | `API-Key` + `API-Sign` (HMAC-SHA512 with a nonce) | `with_cursor` / `cursor.next`, 100 per page | Query closed orders & trades |
 | Alpaca | `GET /v2/account/activities/FILL` | `APCA-API-KEY-ID` / `APCA-API-SECRET-KEY` | `page_token`, 100 per page; `paper: true` for paper accounts | (keys are account-wide) |
 
 Notes:
+- Binance Convert: only completed conversions (`orderStatus` SUCCESS) are kept. A conversion becomes a fill on the
+  pair whose quote comes first in `quoteAssets` (USD stablecoins, fiat, then BTC, ETH, BNB), with price = quote amount
+  / base amount and fee 0 (Convert has no separate fee: its cost is in the quoted price). The walk starts on
+  2019-01-01 unless `from` is set, about 100 calls for seven years; at 3 000 weight each against Binance's 180 000
+  UID weight per minute, TickWire paces it to 40 calls a minute (about two and a half minutes). The fill `id` is the
+  `quoteId`. Recurring buys and other Binance products (Auto-Invest, card purchases) are not imported.
 - Coinbase: these are Coinbase Exchange keys. Coinbase Advanced (retail) accounts can import their fills
   from a CSV export instead.
 - Kraken: fees are reported in the quote currency.

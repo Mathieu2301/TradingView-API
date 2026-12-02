@@ -37,13 +37,15 @@ Options for candles and check:
 
 Trades import reads the trader's own read-only key from the environment: BINANCE_API_KEY/BINANCE_API_SECRET,
 COINBASE_API_KEY/COINBASE_API_SECRET/COINBASE_API_PASSPHRASE, KRAKEN_API_KEY/KRAKEN_API_SECRET, APCA_* (--paper).
-Binance and Coinbase need --symbols. A .csv path reads a venue export instead. Default output: a summary plus the fills.
+Binance and Coinbase need --symbols. binance-convert reads Binance Convert conversions (same key; --symbols filters,
+--since defaults to 2019-01-01). A .csv path reads a venue export instead. Default output: a summary plus the fills.
 
 Examples:
   tickwire candles binance BTC/USDT 1h --since 7d
   tickwire candles alpaca AAPL 1d --since 1y --format csv
   tickwire quote coinbase ETH/USD
-  tickwire trades import kraken --since 1y --format csv > trades.csv`;
+  tickwire trades import kraken --since 1y --format csv > trades.csv
+  tickwire trades import binance-convert --format csv > conversions.csv`;
 
 function out(value: unknown) {
   process.stdout.write(JSON.stringify(value) + '\n');
