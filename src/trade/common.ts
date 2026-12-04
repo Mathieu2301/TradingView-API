@@ -2,31 +2,43 @@ import { InvalidArgumentError, NetworkError, OrderRefusedError, ProviderError } 
 import { instrument as toInstrument } from '../core/instrument.js';
 import type { NormalizedOrder, Order, OrderRequest, OrderType, TimeInForce } from './types.js';
 
-/**
- * Hosts orders may be sent to. This version ships no way to add a live (real-money) host: a broker pointed
- * anywhere else refuses to start.
- */
+/** Sandbox hosts: paper and testnet brokers send orders there and nowhere else. */
 export const SANDBOX_HOSTS: readonly string[] = ['paper-api.alpaca.markets', 'testnet.binance.vision'];
+
+/** Real-money hosts, used only by the `*-live` brokers (IBKR goes through the user's own local gateway). */
+export const LIVE_HOSTS: readonly string[] = ['api.alpaca.markets', 'api.binance.com'];
 
 /** Hosts allowed in tests and local mocks, never on a network. */
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 
-/** Throws OrderRefusedError unless `baseUrl` is a known sandbox (or a local mock). */
-export function assertSandbox(broker: string, baseUrl: string): string {
+/** Throws unless `baseUrl` is a host of that kind (or a local mock); returns the host. */
+export function assertHost(broker: string, baseUrl: string, kind: 'sandbox' | 'live'): string {
   let host: string;
   try {
     host = new URL(baseUrl).hostname;
   } catch {
     throw new InvalidArgumentError(`${broker}: invalid base URL ${baseUrl}`);
   }
-  if (!SANDBOX_HOSTS.includes(host) && !LOCAL.test(host)) {
-    throw new OrderRefusedError(
-      `${broker}: ${host} is not a paper or testnet endpoint. This version of tickwire only trades on ${SANDBOX_HOSTS.join(' and ')}; live trading is not available.`,
-      { provider: broker, reason: 'live' },
-    );
+  if (LOCAL.test(host)) return host;
+  if (kind === 'sandbox' && !SANDBOX_HOSTS.includes(host)) {
+    throw new OrderRefusedError(`${broker}: ${host} is not a paper or testnet endpoint (${SANDBOX_HOSTS.join(', ')}). Real-money trading uses the *-live brokers.`, {
+      provider: broker,
+      reason: 'live',
+    });
   }
+  if (kind === 'live' && !LIVE_HOSTS.includes(host)) throw new InvalidArgumentError(`${broker}: ${host} is not a known live endpoint (${LIVE_HOSTS.join(', ')})`);
   return host;
 }
+
+/** Throws OrderRefusedError unless `baseUrl` is a known sandbox (or a local mock). */
+export function assertSandbox(broker: string, baseUrl: string): string {
+  return assertHost(broker, baseUrl, 'sandbox');
+}
+
+/** Internal option key that turns a sandbox broker class into the engine of a `*-live` broker. */
+export const LIVE_ENGINE: unique symbol = Symbol('tickwire.liveEngine');
+export type LiveEngine = { [LIVE_ENGINE]?: true };
+export const isLiveEngine = (options: object): boolean => (options as LiveEngine)[LIVE_ENGINE] === true;
 
 const CLIENT_ID = /^[A-Za-z0-9_-]{1,36}$/;
 

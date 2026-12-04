@@ -189,10 +189,10 @@ combined or compared: see [Your own sources](providers.md#your-own-sources).
 
 **Your use of each source is governed by that provider's terms, not by TickWire.** Most of them limit market data to personal, research or internal use, forbid redistributing it, and are not available in every country. TickWire hosts and redistributes no data, and is not affiliated with or endorsed by any provider. Read [docs/providers.md](providers.md) for each provider's endpoints, rate limits and terms before you use it.
 
-## Paper orders
+## Orders
 
-Orders go to sandboxes only, an Alpaca paper account, the Binance Spot Test Network or an Interactive Brokers
-paper account, and always through a guard holding your limits. Live endpoints are refused.
+Orders always go through a guard holding your limits. Start on a sandbox: an Alpaca paper account, the Binance
+Spot Test Network or an Interactive Brokers paper account.
 
 ```ts
 import { BinanceTestnetBroker, guard } from 'tickwire';
@@ -211,6 +211,13 @@ await broker.kill('done for today'); // refuse new orders and cancel open ones; 
 | `AlpacaPaperBroker` (`alpaca-paper`) | paper account key: `APCA_API_KEY_ID`, `APCA_API_SECRET_KEY` | US stocks, crypto |
 | `BinanceTestnetBroker` (`binance-testnet`) | testnet.binance.vision key: `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | crypto spot |
 | `IbkrPaperBroker` (`ibkr-paper`) | none: your Client Portal Gateway, logged in with the paper username | stocks, futures (valued with their multiplier) |
+
+Real money: `AlpacaLiveBroker` (`alpaca-live`, `ALPACA_LIVE_API_KEY_ID` / `ALPACA_LIVE_API_SECRET_KEY`),
+`BinanceLiveBroker` (`binance-live`, `BINANCE_TRADE_API_KEY` / `BINANCE_TRADE_API_SECRET`) and `IbkrLiveBroker`
+(`ibkr-live`, the gateway logged in with your live username). The guard refuses them unless your limits contain
+`live: true`, `dailyLossLimit` and `maxOrderSize`; orders inside the limits then go out without confirmation
+(add `confirm` to approve each one). You are responsible for every order sent from your account: see
+[Orders with real money](agents.md#orders-with-real-money).
 
 The limits (`maxOrderSize`, `maxPosition`, `maxPositionNotional`, `maxOrdersPerDay`, `allowShort`, `confirm`,
 `dryRun`) and the kill switch are described in the [guide for agents](agents.md#orders-on-a-paper-account).

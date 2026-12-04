@@ -4,7 +4,7 @@ import { systemClock, type Clock } from '../core/clock.js';
 import { InvalidArgumentError, OrderRefusedError, type RefusalReason } from '../core/errors.js';
 import { instrument as toInstrument, type InstrumentLike } from '../core/instrument.js';
 import type { Instrument } from '../core/types.js';
-import { assertSandbox } from './common.js';
+import { assertHost } from './common.js';
 import { isOrderOpen, type Account, type Broker, type NormalizedOrder, type Order, type OrderRequest, type Position } from './types.js';
 
 /** Limits set by the trader. Every order goes through all of them; none can be turned off from the order itself. */
@@ -25,12 +25,17 @@ export interface GuardLimits {
   maxOrdersPerDay?: number;
   /** Allow selling more than is held (default false). */
   allowShort?: boolean;
+  /**
+   * Accept a real-money broker (`alpaca-live`, `binance-live`, `ibkr-live`). Off by default: only the trader
+   * should turn it on. A live guard also needs `dailyLossLimit` and `maxOrderSize`.
+   */
+  live?: boolean;
 }
 
 /** What the guard is about to send, given to `confirm` and returned by dry runs. */
 export interface OrderProposal {
   broker: string;
-  environment: 'paper' | 'testnet';
+  environment: 'paper' | 'testnet' | 'live';
   order: NormalizedOrder;
   /** Price used to value the order: the limit price, or the current ask (buy) or bid (sell). */
   price: number;
@@ -220,11 +225,25 @@ const utcDay = (t: number) => new Date(t).toISOString().slice(0, 10);
  * included), shorting, daily loss and order count, and the trader's confirmation. Placing twice with the same
  * `clientOrderId` returns the first order instead of sending another.
  */
-export function guard(broker: Broker, options: GuardOptions): GuardedBroker {
-  if (broker.environment !== 'paper' && broker.environment !== 'testnet') {
-    throw new OrderRefusedError(`${broker.id}: only paper and testnet brokers are supported`, { provider: broker.id, reason: 'live' });
+/** Sandboxes always; a live broker only when the trader opted in, with a loss limit and a size limit. */
+function checkEnvironment(broker: Broker, options: GuardOptions): void {
+  const env: string = broker.environment;
+  if (env === 'paper' || env === 'testnet') {
+    assertHost(broker.id, `https://${broker.host}`, 'sandbox');
+    return;
   }
-  assertSandbox(broker.id, `https://${broker.host}`);
+  if (env !== 'live') throw new OrderRefusedError(`${broker.id}: unknown environment ${env}`, { provider: broker.id, reason: 'live' });
+  if (options.live !== true) {
+    throw new OrderRefusedError(`${broker.id} trades real money: the trader must set live: true in the limits to allow it`, { provider: broker.id, reason: 'live' });
+  }
+  if (options.dailyLossLimit === undefined || options.maxOrderSize === undefined) {
+    throw new InvalidArgumentError(`${broker.id}: a live guard needs dailyLossLimit and maxOrderSize`);
+  }
+  assertHost(broker.id, `https://${broker.host}`, 'live');
+}
+
+export function guard(broker: Broker, options: GuardOptions): GuardedBroker {
+  checkEnvironment(broker, options);
   const allowed = checkLimits(options);
   const clock = options.clock ?? systemClock;
   const limits: GuardLimits = { ...options, instruments: allowed.map((i) => i.symbol) };
