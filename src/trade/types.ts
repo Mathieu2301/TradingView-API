@@ -3,6 +3,7 @@ import type { Instrument } from '../core/types.js';
 import type { Fill, FillQuery } from '../history/fill.js';
 
 export type OrderSide = 'buy' | 'sell';
+export type BrokerEnvironment = 'paper' | 'testnet' | 'live' | 'unsigned';
 export type OrderType = 'market' | 'limit' | 'stop' | 'stop_limit';
 /** `day` and `gtc` rest on the book; `ioc` and `fok` fill at once or cancel. */
 export type TimeInForce = 'day' | 'gtc' | 'ioc' | 'fok';
@@ -25,6 +26,18 @@ export interface OrderRequest {
    * first order. Generated when missing (`tw-…`); letters, digits, `-` and `_`, at most 36 characters.
    */
   clientOrderId?: string;
+  /** On-chain swaps: slippage accepted, in basis points (default and maximum: the guard's `maxSlippageBps`). */
+  slippageBps?: number;
+}
+
+/** What an on-chain swap spends and receives, with the trader's caps (set by the guard). */
+export interface SwapParams {
+  /** Mint spent: the quote for a buy, the base for a sell. */
+  inputMint: string;
+  outputMint: string;
+  slippageBps?: number;
+  maxPriorityFeeLamports?: number;
+  maxPriceImpactBps?: number;
 }
 
 /** The request after defaults and checks, as it will be sent. */
@@ -38,6 +51,25 @@ export interface NormalizedOrder {
   stopPrice?: number;
   timeInForce: TimeInForce;
   clientOrderId: string;
+  /** On-chain brokers: the mints of the swap and the trader's caps. */
+  swap?: SwapParams;
+}
+
+/** An on-chain transaction built for the trader's own wallet to sign (`solana` broker). */
+export interface PreparedTransaction {
+  network: 'solana';
+  /** Base64 wire transaction, signature slot empty: hand it to the wallet (MetaMask, Phantom) to sign and send. */
+  unsigned: string;
+  /** The transaction is valid until the chain passes this block height (about a minute). */
+  lastValidBlockHeight: number;
+  /** Raw amounts: spent, expected, and least accepted after slippage. */
+  inAmount: string;
+  expectedOut: string;
+  minOut: string;
+  /** Most the transaction pays as priority fee, in lamports (plus 5 000 lamports per signature). */
+  priorityFeeLamports: number;
+  /** Compute units the simulation used. */
+  unitsConsumed?: number;
 }
 
 export type OrderStatus = 'pending' | 'open' | 'partially_filled' | 'filled' | 'canceled' | 'expired' | 'rejected';
@@ -67,6 +99,8 @@ export interface Order {
   updatedAt?: number;
   /** Fills reported with the order (Binance returns them at once; Alpaca: use `fills()`). */
   fills?: Fill[];
+  /** `solana` broker: the unsigned transaction waiting for the trader's signature. */
+  transaction?: PreparedTransaction;
 }
 
 /** `pending`, `open` and `partially_filled` orders can still fill. */
@@ -90,7 +124,6 @@ export interface Balance {
 
 export interface Account {
   broker: string;
-  /** Always true in this version: only paper and testnet accounts are supported. */
   /** False for a real-money account. */
   paper: boolean;
   /** Currency of `equity` and `cash`. */
@@ -131,8 +164,13 @@ export interface BrokerQuote {
  */
 export interface Broker {
   readonly id: string;
-  /** `paper` (Alpaca, IBKR), `testnet` (Binance) or `live` (real money). */
-  readonly environment: 'paper' | 'testnet' | 'live';
+  /**
+   * `paper` (Alpaca, IBKR), `testnet` (Binance), `live` (real money) or `unsigned` (builds transactions the
+   * trader signs in their own wallet: nothing moves without their signature).
+   */
+  readonly environment: BrokerEnvironment;
+  /** On-chain brokers: the chain they swap on. The guard then also needs the trader's `allowedMints`. */
+  readonly network?: 'solana';
   /** Host the broker sends requests to, checked against `SANDBOX_HOSTS` or `LIVE_HOSTS`. */
   readonly host: string;
   /** Broker native form of the request, checked locally (no request). */

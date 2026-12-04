@@ -19,6 +19,7 @@ Market prices, alerts and backtests for your trading, from official exchange and
 - ✅ Crypto (Binance, Coinbase, Kraken), US stocks (Alpaca), stocks and futures (Interactive Brokers)
 - ✅ Plug in your own data source or broker, and cross-check sources
 - ✅ Orders on paper accounts or your real account, within the limits you set
+- ✅ Solana wallets: balances, swap history and swaps through Jupiter
 - ✅ Official APIs only, with your own access
 - ✅ Made for AI agents that write code
 

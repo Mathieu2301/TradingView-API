@@ -219,6 +219,12 @@ Real money: `AlpacaLiveBroker` (`alpaca-live`, `ALPACA_LIVE_API_KEY_ID` / `ALPAC
 (add `confirm` to approve each one). You are responsible for every order sent from your account: see
 [Orders with real money](agents.md#orders-with-real-money).
 
+On Solana, `SolanaBroker` (`solana`) builds Jupiter swaps for your own wallet to sign and never moves funds
+itself; `SolanaLiveBroker` (`solana-live`) signs with a dedicated hot wallet (`SOLANA_HOT_WALLET_KEY`, small funds
+only) under the same live limits. Both need `allowedMints`, the token mints they may swap. Reading a wallet needs
+no key: `tickwire solana balances --address <wallet>`, `tickwire trades import solana --address <wallet>`. See
+[Solana wallets and swaps](agents.md#solana-wallets-and-swaps).
+
 The limits (`maxOrderSize`, `maxPosition`, `maxPositionNotional`, `maxOrdersPerDay`, `allowShort`, `confirm`,
 `dryRun`) and the kill switch are described in the [guide for agents](agents.md#orders-on-a-paper-account).
 Command line: `tickwire order place binance-testnet BTC/USDT buy 0.001` (dry run, `--submit` to send),

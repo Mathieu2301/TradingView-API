@@ -1,6 +1,6 @@
 {
   "name": "tickwire",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Market toolkit for AI agents that write code: reliable candle series with a local cache, 24/7 watchers, indicators, backtests, trade history analysis and guarded orders (paper or live, opt-in) on official exchange and broker APIs (crypto, stocks, futures).",
   "license": "ISC",
   "author": "Mathieu Colmon",

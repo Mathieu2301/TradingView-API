@@ -20,6 +20,7 @@ import { registeredProviders } from './connect/registry.js';
 import { PROVIDER_IDS } from './providers/create.js';
 import { TRADE_COMMANDS, TRADE_HELP } from './trade/cli.js';
 import { IBKR_HELP, ibkrCommand } from './ibkr/cli.js';
+import { SOLANA_HELP, solanaCommand, solanaOptions } from './solana/cli.js';
 
 const HELP = `tickwire: market data from the command line. Output is JSON on stdout; errors are JSON on stderr.
 
@@ -36,7 +37,8 @@ Usage:
 Custom sources: --plugin ./my-source.mjs (repeatable) or TICKWIRE_PLUGINS=a.mjs,b.mjs loads files whose
 default export is a provider definition ({ id, timeframes, getCandles }) or { providers, fillSources }.
 
-Providers: binance, coinbase, kraken, alpaca (APCA_API_KEY_ID / APCA_API_SECRET_KEY), ibkr (your Client Portal Gateway).
+Providers: binance, coinbase, kraken, alpaca (APCA_API_KEY_ID / APCA_API_SECRET_KEY), ibkr (your Client Portal Gateway),
+jupiter (Solana token prices, quotes only).
 Instruments: BTC/USDT, ETH/USD, AAPL, futures ES@2026-12. Timeframes: 1m 5m 15m 1h 4h 1d 1w 1M.
 
 Options for candles and check:
@@ -57,6 +59,8 @@ ${TRADE_HELP}
 
 ${IBKR_HELP}
 
+${SOLANA_HELP}
+
 Examples:
   tickwire candles binance BTC/USDT 1h --since 7d
   tickwire candles alpaca AAPL 1d --since 1y --format csv
@@ -64,6 +68,7 @@ Examples:
   tickwire candles ibkr ES@2026-12 5m --since 2d
   tickwire trades import kraken --since 1y --format csv > trades.csv
   tickwire trades import binance-convert --format csv > conversions.csv
+  tickwire solana balances --address <wallet>
   tickwire compare BTC/USD 1h binance:BTC/USDT coinbase kraken --since 3d
   tickwire check-provider my-feed EUR/USD 1h --plugin ./my-feed.mjs`;
 
@@ -177,6 +182,7 @@ async function readFills(source: string, values: Values): Promise<{ fills: Fill[
     ...(values.since !== undefined ? { from: values.since as string } : {}),
     ...(values.to !== undefined ? { to: values.to as string } : {}),
     ...(values.paper ? { paper: true } : {}),
+    ...(source.toLowerCase() === 'solana' ? solanaOptions(values) : {}),
   });
   return { fills, skipped: [] };
 }
@@ -243,6 +249,7 @@ const COMMANDS: Record<string, (pos: string[], values: Values) => Promise<void>>
   'check-provider': checkProviderCommand,
   providers: providersCommand,
   ibkr: (pos, values) => ibkrCommand(pos, values, out),
+  solana: (pos, values) => solanaCommand(pos, values, out),
   ...Object.fromEntries(Object.entries(TRADE_COMMANDS).map(([k, f]) => [k, (pos: string[], values: Values) => f(pos, values, out)])),
 };
 
@@ -273,6 +280,9 @@ async function main(argv: string[]) {
       all: { type: 'boolean' },
       guard: { type: 'string' },
       reason: { type: 'string' },
+      address: { type: 'string' },
+      tokens: { type: 'string' },
+      slippage: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });

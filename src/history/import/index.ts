@@ -9,16 +9,18 @@ import type { ImportOptions } from './common.js';
 import { krakenFills, type KrakenFillsOptions } from './kraken.js';
 import { AlpacaPaperBroker } from '../../trade/alpaca.js';
 import { BinanceTestnetBroker } from '../../trade/binance.js';
+import { solanaFills, type SolanaFillsOptions } from '../../solana/history.js';
 
 export type ImportFillsOptions = ImportOptions & {
   /** Needed by Binance and Coinbase, which return fills one pair at a time; a filter for `binance-convert`. */
   instruments?: InstrumentLike[];
-} & Partial<Omit<BinanceFillsOptions & BinanceConvertFillsOptions & CoinbaseFillsOptions & KrakenFillsOptions & AlpacaFillsOptions, 'instruments'>>;
+} & Partial<Omit<BinanceFillsOptions & BinanceConvertFillsOptions & CoinbaseFillsOptions & KrakenFillsOptions & AlpacaFillsOptions, 'instruments'>> &
+  Pick<SolanaFillsOptions, 'address' | 'tokens' | 'rpcUrl' | 'maxTransactions' | 'quoteAssets'>;
 
 /** Reads a venue's fills; receives the options given to `importFills`. */
 export type FillSource = (options: ImportFillsOptions) => Promise<Fill[]>;
 
-const BUILT_IN_VENUES = ['binance', 'binance-convert', 'coinbase', 'kraken', 'alpaca', 'alpaca-paper', 'binance-testnet'];
+const BUILT_IN_VENUES = ['binance', 'binance-convert', 'coinbase', 'kraken', 'alpaca', 'alpaca-paper', 'binance-testnet', 'solana'];
 const fillSources = new Map<string, FillSource>();
 
 /**
@@ -45,7 +47,8 @@ export function fillVenues(): string[] {
  * `BINANCE_API_KEY`/`BINANCE_API_SECRET`, `COINBASE_API_KEY`/`COINBASE_API_SECRET`/`COINBASE_API_PASSPHRASE`,
  * `KRAKEN_API_KEY`/`KRAKEN_API_SECRET`, `APCA_API_KEY_ID`/`APCA_API_SECRET_KEY`). `binance` reads spot trades,
  * `binance-convert` the conversions made with Binance Convert (same key). `alpaca-paper` and `binance-testnet`
- * read the sandbox accounts the order tools trade on (`BINANCE_TESTNET_API_KEY` / `_SECRET`). Other venues: `registerFillSource`.
+ * read the sandbox accounts the order tools trade on (`BINANCE_TESTNET_API_KEY` / `_SECRET`). `solana` reads the swaps of a
+ * wallet from public chain data (`address` or `SOLANA_WALLET_ADDRESS`, no key). Other venues: `registerFillSource`.
  */
 export function importFills(venue: string, options: ImportFillsOptions = {}): Promise<Fill[]> {
   const needInstruments = () => {
@@ -67,6 +70,8 @@ export function importFills(venue: string, options: ImportFillsOptions = {}): Pr
       return new AlpacaPaperBroker(options).fills(options);
     case 'binance-testnet':
       return new BinanceTestnetBroker(options).fills({ ...options, instruments: needInstruments() });
+    case 'solana':
+      return solanaFills(options as SolanaFillsOptions);
     default: {
       const source = fillSources.get(venue.toLowerCase());
       if (source) return source(options);
