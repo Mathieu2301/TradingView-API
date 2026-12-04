@@ -5,7 +5,7 @@ import { defineProvider, type ProviderDefinition } from './define.js';
 /** Builds a provider; receives the options passed to `createProvider`. */
 export type ProviderFactory = (options: Record<string, unknown>) => Provider;
 
-const BUILT_IN = new Set(['binance', 'coinbase', 'kraken', 'alpaca']);
+const BUILT_IN = new Set(['binance', 'coinbase', 'kraken', 'alpaca', 'ibkr']);
 const factories = new Map<string, ProviderFactory>();
 
 function isProvider(value: unknown): value is Provider {

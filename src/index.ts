@@ -157,3 +157,32 @@ export {
   type GuardedBroker,
   type OrderProposal,
 } from './trade/guard.js';
+
+// Interactive Brokers, through the user's own Client Portal Gateway.
+export {
+  IbkrGateway,
+  IBKR_GATEWAY_URL,
+  ibkrDate,
+  pickFuture,
+  parseInfo,
+  type IbkrAccounts,
+  type IbkrAuthStatus,
+  type IbkrContract,
+  type IbkrGatewayOptions,
+  type IbkrSearchResult,
+} from './ibkr/gateway.js';
+export {
+  IbkrProvider,
+  IBKR_TIMEFRAMES,
+  ibkrAvailability,
+  ibkrBar,
+  ibkrCandle,
+  ibkrTime,
+  parseSnapshot,
+  snapshotNumber,
+  type IbkrDataAvailability,
+  type IbkrProviderOptions,
+  type IbkrQuote,
+} from './ibkr/provider.js';
+export { IbkrPaperBroker, ibkrAccount, ibkrFill, ibkrOrder, ibkrOrderBody, ibkrOrderType, ibkrPosition, type IbkrPaperOptions } from './ibkr/broker.js';
+export { isLoopback, loopbackFetch } from './core/local-fetch.js';

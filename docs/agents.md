@@ -9,6 +9,7 @@ Install with `npm install tickwire` (or `bun add tickwire`); the `tickwire` comm
 - **Only official provider APIs, used with the user's own access.**
   - Binance, Coinbase and Kraken market data needs no key.
   - Alpaca needs the user's key in `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY`.
+  - Interactive Brokers (`ibkr`) needs the user's own Client Portal Gateway running and logged in on the same machine (see below). Never try to log in for them.
   - Importing the trader's own history needs their read-only key for that venue (see below).
   - Data is for the user's own use: never redistribute it. Each provider's terms are in [providers.md](providers.md).
 - **Instruments.** Crypto pairs are written `BASE/QUOTE` (`BTC/USDT` on Binance, `BTC/USD` on Coinbase and Kraken). Stocks are written by ticker (`AAPL`, Alpaca). For your own sources: forex pairs are `instrument('EUR/USD', { assetClass: 'forex' })`, futures `ES@2026-12` (root and contract month; `ES` alone is the source's continuous contract). Shorts are allowed by default on stocks, forex and futures, not on crypto.
@@ -161,10 +162,42 @@ console.log(summarize(test.filter(rule)), summarize(test.filter((t) => !rule(t))
 
 Full script: [`examples/learn-strategy.mjs`](../examples/learn-strategy.mjs). The importers follow each venue's documented API. They are tested against the documentation's examples, not yet against live accounts: if one fails on a real account, report the error message.
 
+## Interactive Brokers (stocks and futures)
+
+The user runs IBKR's Client Portal Gateway (Java) on their machine and logs in at `https://localhost:5000` in a
+browser, with two-factor authentication. **That login is theirs: never automate it, never ask for their password.**
+IBKR ends the session every night (around midnight New York time for US accounts); they log in again.
+
+```sh
+tickwire ibkr status            # logged in? which account? paper or not?
+tickwire ibkr keepalive &       # keeps the session open (one call a minute)
+tickwire ibkr futures ES        # live ES contracts: ES@2026-12, ES@2027-03...
+tickwire candles ibkr ES@2026-12 5m --since 2d
+tickwire quote ibkr NQ@2026-12
+```
+
+```ts
+import { IbkrGateway, IbkrProvider, IbkrPaperBroker, guard } from 'tickwire';
+const gateway = new IbkrGateway();                  // one per process: share it
+const ibkr = new IbkrProvider({ gateway });
+const stopKeepAlive = gateway.keepAlive();          // in long-running scripts
+const es = await ibkr.getCandles('ES@2026-12', '1h', { limit: 200 });
+const q = await ibkr.getQuote('GC@2027-02');        // q.availability: 'realtime' | 'delayed' | 'not_subscribed'...
+```
+
+- `AuthenticationError` means nobody is logged in to the gateway (or the nightly reset happened): ask the user to
+  log in, then retry. A network error saying nothing is listening means the gateway is not started.
+- Futures are `ROOT@YYYY-MM`, the month the contract expires (right for ES, NQ, GC). `ES` alone is the nearest
+  contract, which changes at each roll: write the month in anything you store. Other instruments need their
+  conid as `native` (`tickwire ibkr search <name>`).
+- Without market data subscriptions, quotes and candles may be delayed (US futures: 10 minutes). Check
+  `availability` before treating a price as live, and tell the user.
+- Keep to IBKR's limits: one history call per 1.25 s is enforced for you, so fetch only what you need.
+
 ## Orders on a paper account
 
-This version places orders on **sandboxes only**: an Alpaca paper account (`alpaca-paper`) and the Binance Spot
-Test Network (`binance-testnet`). No real money is involved, and there is no way to point a broker at a live
+This version places orders on **sandboxes only**: an Alpaca paper account (`alpaca-paper`), the Binance Spot
+Test Network (`binance-testnet`) and an Interactive Brokers paper account (`ibkr-paper`). No real money is involved, and there is no way to point a broker at a live
 endpoint: TickWire refuses it.
 
 Your role does not change. You assist a trader who trades by hand: practise the trader's confirmed rules on
@@ -208,6 +241,17 @@ trader says stop, or when something looks wrong. Shell: `tickwire kill alpaca-pa
 `Fill` shape as `importFills`, so `roundTrips` and `summarize` work on paper trades too. Every decision is
 written to `journal.jsonl` in the state directory (`$TICKWIRE_STATE`, default `~/.local/state/tickwire`).
 
+**Interactive Brokers paper (`ibkr-paper`):**
+- The gateway must be logged in with the **paper** username. TickWire checks with IBKR that the account is a
+  paper account before every order or account call, and refuses a live one (`reason: 'live'`).
+- Futures orders need the contract: `ES@2026-12`, not `ES`. Their value is price × multiplier × size (one ES
+  contract at 6 800 is 340 000): set `maxOrderNotional` and `maxPositionNotional` with that in mind, and
+  `maxPosition` in contracts.
+- Sizes are shares or contracts (no `notional`); time in force `day`, `gtc` or `ioc`.
+- IBKR may ask to confirm an order. TickWire confirms by default; pass `onReply: (messages) => …` to show the
+  messages to the trader or refuse.
+- Share one gateway: `new IbkrPaperBroker({ gateway })` with the `IbkrGateway` your provider uses.
+
 **Binance testnet:**
 - The keys come from testnet.binance.vision (`BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET`). The
   trader's real Binance key does not work there, and TickWire never reads it for orders.
@@ -217,7 +261,7 @@ written to `journal.jsonl` in the state directory (`$TICKWIRE_STATE`, default `~
   assets. Take them into account in `maxPosition`.
 - The testnet is for testing your order logic, not a basis for trading (its terms).
 
-Shell: `tickwire order place alpaca-paper AAPL buy 2 --price 190` is a dry run; add `--submit` to send. The limits
+Shell: `tickwire order place alpaca-paper AAPL buy 2 --price 190` (or `ibkr-paper ES@2026-12 buy 1 --price 6750`) is a dry run; add `--submit` to send. The limits
 come from `--guard limits.json` or `~/.local/state/tickwire/guard.json`. Also `tickwire account`, `positions` and
 `orders <broker>`.
 

@@ -18,7 +18,8 @@ export const TRADE_HELP = `Paper and testnet trading (no real money; live endpoi
   tickwire kill [<broker>...] [--reason text]    refuse all new orders and cancel open ones; tickwire resume to undo
 
 Brokers: ${BROKER_IDS.join(', ')} (keys: APCA_API_KEY_ID/APCA_API_SECRET_KEY of the paper account,
-BINANCE_TESTNET_API_KEY/BINANCE_TESTNET_API_SECRET from testnet.binance.vision).
+BINANCE_TESTNET_API_KEY/BINANCE_TESTNET_API_SECRET from testnet.binance.vision; ibkr-paper: your gateway logged in
+with the paper username).
 order place is a dry run unless --submit: every limit is checked, nothing is sent. Limits come from
 --guard <file.json>, $TICKWIRE_GUARD or <state dir>/guard.json, for example
 { "instruments": ["BTC/USDT"], "maxOrderNotional": 100, "maxPosition": 0.01, "dailyLossLimit": 50, "maxOrdersPerDay": 10 }.

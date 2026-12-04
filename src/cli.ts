@@ -19,6 +19,7 @@ import { loadPlugin } from './connect/plugin.js';
 import { registeredProviders } from './connect/registry.js';
 import { PROVIDER_IDS } from './providers/create.js';
 import { TRADE_COMMANDS, TRADE_HELP } from './trade/cli.js';
+import { IBKR_HELP, ibkrCommand } from './ibkr/cli.js';
 
 const HELP = `tickwire: market data from the command line. Output is JSON on stdout; errors are JSON on stderr.
 
@@ -35,8 +36,8 @@ Usage:
 Custom sources: --plugin ./my-source.mjs (repeatable) or TICKWIRE_PLUGINS=a.mjs,b.mjs loads files whose
 default export is a provider definition ({ id, timeframes, getCandles }) or { providers, fillSources }.
 
-Providers: binance, coinbase, kraken, alpaca (APCA_API_KEY_ID / APCA_API_SECRET_KEY).
-Instruments: BTC/USDT, ETH/USD, AAPL. Timeframes: 1m 5m 15m 1h 4h 1d 1w 1M.
+Providers: binance, coinbase, kraken, alpaca (APCA_API_KEY_ID / APCA_API_SECRET_KEY), ibkr (your Client Portal Gateway).
+Instruments: BTC/USDT, ETH/USD, AAPL, futures ES@2026-12. Timeframes: 1m 5m 15m 1h 4h 1d 1w 1M.
 
 Options for candles and check:
   --since <duration|time>   start, e.g. 7d, 6mo, 1y, 2026-01-01 (default: the last --limit candles)
@@ -54,10 +55,13 @@ Binance and Coinbase need --symbols. binance-convert reads Binance Convert conve
 
 ${TRADE_HELP}
 
+${IBKR_HELP}
+
 Examples:
   tickwire candles binance BTC/USDT 1h --since 7d
   tickwire candles alpaca AAPL 1d --since 1y --format csv
   tickwire quote coinbase ETH/USD
+  tickwire candles ibkr ES@2026-12 5m --since 2d
   tickwire trades import kraken --since 1y --format csv > trades.csv
   tickwire trades import binance-convert --format csv > conversions.csv
   tickwire compare BTC/USD 1h binance:BTC/USDT coinbase kraken --since 3d
@@ -238,6 +242,7 @@ const COMMANDS: Record<string, (pos: string[], values: Values) => Promise<void>>
   compare: compareCommand,
   'check-provider': checkProviderCommand,
   providers: providersCommand,
+  ibkr: (pos, values) => ibkrCommand(pos, values, out),
   ...Object.fromEntries(Object.entries(TRADE_COMMANDS).map(([k, f]) => [k, (pos: string[], values: Values) => f(pos, values, out)])),
 };
 

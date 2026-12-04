@@ -15,6 +15,7 @@ people will use.
 | `CoinbaseProvider` | none | crypto spot | 1m 5m 15m 1h 6h 1d | trades; candles built locally from trades | 8 req/s (Coinbase allows 10, burst 15) |
 | `KrakenProvider` | none | crypto spot | 1m 5m 15m 30m 1h 4h 1d 1w 15d (latest 720 only) | trades, OHLC | 1 req/s, burst 3 |
 | `AlpacaProvider` | free Alpaca key | US stocks | 1-59m, 1-23h, 1d, 1w, 1/2/3/4/6/12M | trades, 1-minute bars | 180 req/min (free plan allows 200) |
+| `IbkrProvider` | your IBKR login, through your own Client Portal Gateway | stocks, futures (`ES@2026-12`), anything by conid | 1m 2m 3m 5m 10m 15m 30m 1h 2h 3h 4h 8h 1d 1w 1M | candles polled from history | 8 req/s overall (IBKR allows 10), history 1 call per 1.25 s, orders and trades 1 per 5.2 s |
 
 Every provider retries network errors, 5xx and 429 answers with backoff (honouring `Retry-After`), never
 retries a ban, and reconnects WebSocket streams with exponential backoff. You can lower the budgets with the
@@ -85,6 +86,40 @@ retries a ban, and reconnects WebSocket streams with exponential backoff. You ca
   requires 30 days' written notice to Alpaca; Alpaca data may not be redistributed.
 - **API docs:** <https://docs.alpaca.markets/docs/about-market-data-api>
 
+## Interactive Brokers
+
+Checked on 2026-12-04 against the [IBKR Web API documentation](https://www.interactivebrokers.com/docs/web-api/).
+
+- **Access:** an IBKR Pro account (not Lite), funded. Individual accounts reach the Web API only through the
+  **Client Portal Gateway**, a small Java program from IBKR that you run on your own machine. Start it, open
+  `https://localhost:5000` in a browser on that machine and log in (two-factor authentication). IBKR does not
+  support automated logins and TickWire never automates it: the session lasts until IBKR resets it at midnight
+  (New York, Zug or Hong Kong time, depending on the account), then you log in again. Keep it alive with
+  `gateway.keepAlive()` or `tickwire ibkr keepalive` (one `/tickle` a minute). The gateway uses a self-signed
+  certificate: TickWire accepts it for `localhost` and `127.x.x.x` only, and refuses a gateway on another host.
+  `IBKR_GATEWAY_URL` changes the address (default `https://localhost:5000/v1/api`), `IBKR_ACCOUNT_ID` the account.
+- **Instruments:** stocks by ticker (`AAPL`, US listing preferred); futures by root and month of expiry
+  (`ES@2026-12`, `NQ@2027-03`, `GC@2027-02`), or `ES` alone for the nearest contract that has not expired.
+  The month is the month the contract expires, which for ES, NQ and GC is also its contract month; for
+  contracts that expire the month before (CL, for example) give the full date (`CL@2027-01-20`) or the conid.
+  Anything else (forex, options, other venues) by conid: `instrument('EUR/USD', { assetClass: 'forex', native: '12087792' })`;
+  `tickwire ibkr search EUR --type CASH` finds it.
+- **Endpoints:** `/iserver/auth/status`, `/iserver/accounts`, `/trsrv/stocks`, `/trsrv/futures`,
+  `/iserver/secdef/search`, `/iserver/contract/{conid}/info`, `/iserver/marketdata/history` (1 000 points per
+  call, paged with `startTime` and `direction`), `/iserver/marketdata/snapshot` (the first call for a contract
+  only opens the feed; TickWire asks again), `/tickle`. Live candles are polled from the history endpoint
+  (every 15 to 60 s): the gateway's WebSocket is not used.
+- **Market data:** real-time data needs IBKR market data subscriptions on the username, which need at least
+  USD 500 of equity, plus the "Market Data API Acknowledgement" signed in Client Portal. Without them IBKR sends
+  delayed data where it offers it (US futures 10 minutes late) and nothing where it does not.
+  `getQuote()` returns `availability` (`realtime`, `delayed`, `frozen`, `not_subscribed`) so you can tell.
+- **Limits:** 10 requests per second overall (a 429 puts the IP in a penalty box for 10 to 15 minutes), history
+  50 calls per minute, orders, trades and portfolio accounts 1 call per 5 seconds. TickWire stays under each.
+- **Terms:** the Web API is available to IBKR clients at no cost; market data stays under each exchange's
+  subscriber agreement (personal use for non-professionals) and must not be redistributed.
+  [Web API](https://www.interactivebrokers.com/docs/web-api/) ·
+  [Market data subscriptions](https://www.interactivebrokers.com/en/pricing/research-news-marketdata.php)
+
 ## Your own sources
 
 Any source of candles can be plugged in: a broker's API, a data vendor, your own files. You are responsible
@@ -154,7 +189,8 @@ Notes:
 
 ## Paper and testnet orders
 
-TickWire places orders on two sandboxes only, and refuses any other host (`SANDBOX_HOSTS`). There is no live
+TickWire places orders on sandboxes only: two sandbox hosts (`SANDBOX_HOSTS`) and an Interactive Brokers paper
+account behind your own gateway. There is no live
 trading in this version. Checked against the official docs and terms on 2026-12-04; tested against the
 documentation's examples.
 
@@ -162,6 +198,7 @@ documentation's examples.
 |---|---|---|---|---|
 | `alpaca-paper` | `https://paper-api.alpaca.markets` | `POST/GET/DELETE /v2/orders`, `GET /v2/orders:by_client_order_id`, `GET /v2/positions`, `GET /v2/account`; quotes from `data.alpaca.markets` | paper account key (`APCA-API-KEY-ID` / `APCA-API-SECRET-KEY`); paper and live keys are different | 200 requests per minute per account; TickWire stays at 180 |
 | `binance-testnet` | `https://testnet.binance.vision` | `POST /api/v3/order` (weight 1, `FULL` answer), `POST /api/v3/order/test` (dry runs), `GET`/`DELETE /api/v3/order` (4 / 1), `GET /api/v3/openOrders` (6, 80 without symbol), `DELETE /api/v3/openOrders` (1), `GET /api/v3/allOrders` (20), `GET /api/v3/account` (20), `GET /api/v3/ticker/bookTicker` (2 / 4) | key made on testnet.binance.vision (GitHub login; HMAC keys) | the exchange's limits, per IP; read `exchangeInfo` on the testnet |
+| `ibkr-paper` | your Client Portal Gateway, `https://localhost:5000/v1/api` | `POST /iserver/account/{acct}/orders`, `POST /iserver/reply/{id}`, `GET /iserver/account/orders`, `GET /iserver/account/order/status/{id}`, `DELETE /iserver/account/{acct}/order/{id}`, `GET /iserver/account/trades`, `GET /portfolio/accounts`, `/portfolio/{acct}/positions/{page}`, `/portfolio/{acct}/summary` | none: the gateway is logged in with the **paper** username | 1 order or account listing call per 5 s; 10 requests per second overall |
 
 - **Alpaca paper:** anyone can open a paper-only account with an email address; it starts with $100k of
   simulated money. Orders fill when they become marketable against the NBBO; size is not checked against
@@ -177,5 +214,15 @@ documentation's examples.
   no commercial use, no live deployment, and no use as a basis for trading or advice to anyone.
   `newClientOrderId` is only unique among open orders: the guard looks an id up before sending it again.
   [Testnet](https://testnet.binance.vision/) · [Spot API](https://developers.binance.com/en/docs/products/spot/rest-api)
+- **Interactive Brokers paper:** a paper account comes with a funded live IBKR Pro account (there is no
+  paper-only sign-up); it has its own username, made in Client Portal. Log the gateway in with that username.
+  Before every call that touches the account, TickWire checks that IBKR reports a paper account (`isPaper`) and
+  refuses otherwise (`reason: 'live'`). Orders: market, limit, stop, stop limit; `day`, `gtc` or `ioc`; a size in
+  shares or contracts (no amount). Futures orders are sent with `manualIndicator: false` (placed by a program,
+  CME rule 536-B), and cancels with `extOperator` (option `operator`, default `tickwire`). IBKR sometimes asks to
+  confirm an order (price far from the market, size); TickWire confirms by default, since the guard already
+  approved it, or calls your `onReply(messages)`. A futures order is valued at price × contract multiplier
+  (ES: × 50), so `maxOrderNotional` is in dollars of exposure. Tested against the documentation's examples, not
+  yet against a live paper account.
 - **Duplicates:** order requests are sent once, never retried blindly. When the answer is lost (timeout, 5xx) or
   the venue says the client id is taken, TickWire looks the order up by its client id before trying again.

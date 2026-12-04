@@ -44,7 +44,7 @@ export type OrderStatus = 'pending' | 'open' | 'partially_filled' | 'filled' | '
 
 /** An order on the broker, the same shape for every broker. */
 export interface Order {
-  /** Broker id (`alpaca-paper`, `binance-testnet`). */
+  /** Broker id (`alpaca-paper`, `binance-testnet`, `ibkr-paper`). */
   broker: string;
   /** The broker's order id. */
   id: string;
@@ -146,6 +146,8 @@ export interface Broker {
   getPositions(): Promise<Position[]>;
   getAccount(): Promise<Account>;
   quote(instrument: InstrumentLike): Promise<BrokerQuote>;
+  /** Value of one unit of size per point of price: a futures contract's multiplier (ES 50). Default 1. */
+  contractMultiplier?(instrument: InstrumentLike): Promise<number>;
   /** The account's executions, in the `Fill` shape used by `roundTrips` and the rest of the history tools. */
   fills(query?: FillQuery & { instruments?: InstrumentLike[] }): Promise<Fill[]>;
 }
