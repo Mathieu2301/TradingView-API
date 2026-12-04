@@ -35,7 +35,10 @@ export interface OrderProposal {
   /** Price used to value the order: the limit price, or the current ask (buy) or bid (sell). */
   price: number;
   size: number;
+  /** Value of the order: size × price × multiplier, in the quote currency. */
   notional: number;
+  /** Contract multiplier used for futures (ES 50); 1 otherwise. */
+  multiplier: number;
   position: { before: number; after: number };
   /** The day's result so far, in the account currency. */
   dayPnl: number;
@@ -251,15 +254,15 @@ export function guard(broker: Broker, options: GuardOptions): GuardedBroker {
     return fresh;
   };
 
-  const checkOrder = async (order: NormalizedOrder, price: number): Promise<{ size: number; notional: number }> => {
+  const checkOrder = async (order: NormalizedOrder, price: number, multiplier: number): Promise<{ size: number; notional: number }> => {
     const size = order.size ?? order.notional! / price;
-    const notional = order.notional ?? size * price;
+    const notional = order.notional ?? size * price * multiplier;
     if (notional > options.maxOrderNotional) await refuse('notional', `order value ${round(notional)} ${order.instrument.quote} is over the limit of ${options.maxOrderNotional}`, order);
     if (options.maxOrderSize !== undefined && size > options.maxOrderSize) await refuse('size', `order size ${size} is over the limit of ${options.maxOrderSize}`, order);
     return { size, notional };
   };
 
-  const checkPosition = async (order: NormalizedOrder, size: number, price: number, positions: Position[], open: Order[]) => {
+  const checkPosition = async (order: NormalizedOrder, size: number, price: number, positions: Position[], open: Order[], multiplier: number) => {
     const before = positions.filter((p) => sameHolding(p.instrument, order.instrument)).reduce((a, p) => a + p.size, 0);
     const after = before + signed(order.side, size);
     const exposure = Math.abs(after + signed(order.side, pendingSize(open, order.instrument, order.side, price)));
@@ -267,8 +270,8 @@ export function guard(broker: Broker, options: GuardOptions): GuardedBroker {
     const shortable = options.allowShort === true && order.instrument.assetClass !== 'crypto';
     if (after < -1e-12 && !shortable) await refuse('short', `selling ${size} would go short (holding ${before}); shorting is off`, order);
     if (growing && options.maxPosition !== undefined && exposure > options.maxPosition) await refuse('position', `position would reach ${round(exposure)}, over the limit of ${options.maxPosition}`, order);
-    if (growing && options.maxPositionNotional !== undefined && exposure * price > options.maxPositionNotional) {
-      await refuse('position', `position value would reach ${round(exposure * price)}, over the limit of ${options.maxPositionNotional}`, order);
+    if (growing && options.maxPositionNotional !== undefined && exposure * price * multiplier > options.maxPositionNotional) {
+      await refuse('position', `position value would reach ${round(exposure * price * multiplier)}, over the limit of ${options.maxPositionNotional}`, order);
     }
     return { before, after, growing };
   };
@@ -294,11 +297,13 @@ export function guard(broker: Broker, options: GuardOptions): GuardedBroker {
     const quote = order.limitPrice === undefined ? await broker.quote(order.instrument).catch(() => undefined) : undefined;
     const price = referencePrice(order, quote);
     if (price === undefined) return refuse('price_unknown', `no price for ${order.instrument.symbol}: cannot check the order's value`, order);
-    const { size, notional } = await checkOrder(order, price);
+    const multiplier = order.instrument.assetClass === 'future' && broker.contractMultiplier ? await broker.contractMultiplier(order.instrument) : 1;
+    if (!(Number.isFinite(multiplier) && multiplier > 0)) return refuse('price_unknown', `no contract multiplier for ${order.instrument.symbol}: cannot check the order's value`, order);
+    const { size, notional } = await checkOrder(order, price, multiplier);
     const [positions, open, account] = await Promise.all([broker.getPositions(), broker.listOrders({ status: 'open', instruments: [order.instrument] }), broker.getAccount()]);
-    const position = await checkPosition(order, size, price, positions, open);
+    const position = await checkPosition(order, size, price, positions, open, multiplier);
     const { dayPnl, day } = await checkDay(order, account, position.growing);
-    const proposal: OrderProposal = { broker: broker.id, environment: broker.environment, order, price, size, notional, position: { before: position.before, after: position.after }, dayPnl };
+    const proposal: OrderProposal = { broker: broker.id, environment: broker.environment, order, price, size, notional, multiplier, position: { before: position.before, after: position.after }, dayPnl };
     return { proposal, day };
   };
 

@@ -170,6 +170,19 @@ More in [`examples/`](../examples).
 | `CoinbaseProvider` | no | crypto spot | trades, candles (built from trades) |
 | `KrakenProvider` | no | crypto spot (latest 720 candles per timeframe) | trades, candles |
 | `AlpacaProvider` | free Alpaca key (`APCA_API_KEY_ID`, `APCA_API_SECRET_KEY`) | US stocks, IEX feed on the free plan | trades, 1-minute bars |
+| `IbkrProvider` | your IBKR login, through your own Client Portal Gateway | stocks, futures (`ES@2026-12`), any contract by conid | candles (polled) |
+
+Interactive Brokers goes through IBKR's Client Portal Gateway, which you run and log in to yourself
+(`https://localhost:5000`, two-factor login, once a day):
+
+```ts
+import { IbkrProvider } from 'tickwire';
+const ibkr = new IbkrProvider();
+const es = await ibkr.getCandles('ES@2026-12', '5m', { limit: 300 }); // ES alone = nearest contract
+```
+
+`tickwire ibkr status` checks the login, `tickwire ibkr futures NQ` lists the contracts. Setup, market data
+subscriptions and limits: [providers.md](providers.md#interactive-brokers).
 
 Other sources (a broker, a data vendor, your own files) plug in with `defineProvider`, and several sources can be
 combined or compared: see [Your own sources](providers.md#your-own-sources).
@@ -178,8 +191,8 @@ combined or compared: see [Your own sources](providers.md#your-own-sources).
 
 ## Paper orders
 
-Orders go to sandboxes only, an Alpaca paper account or the Binance Spot Test Network, and always through a
-guard holding your limits. Live endpoints are refused.
+Orders go to sandboxes only, an Alpaca paper account, the Binance Spot Test Network or an Interactive Brokers
+paper account, and always through a guard holding your limits. Live endpoints are refused.
 
 ```ts
 import { BinanceTestnetBroker, guard } from 'tickwire';
@@ -197,6 +210,7 @@ await broker.kill('done for today'); // refuse new orders and cancel open ones; 
 |---|---|---|
 | `AlpacaPaperBroker` (`alpaca-paper`) | paper account key: `APCA_API_KEY_ID`, `APCA_API_SECRET_KEY` | US stocks, crypto |
 | `BinanceTestnetBroker` (`binance-testnet`) | testnet.binance.vision key: `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | crypto spot |
+| `IbkrPaperBroker` (`ibkr-paper`) | none: your Client Portal Gateway, logged in with the paper username | stocks, futures (valued with their multiplier) |
 
 The limits (`maxOrderSize`, `maxPosition`, `maxPositionNotional`, `maxOrdersPerDay`, `allowShort`, `confirm`,
 `dryRun`) and the kill switch are described in the [guide for agents](agents.md#orders-on-a-paper-account).

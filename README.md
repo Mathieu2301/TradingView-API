@@ -16,7 +16,7 @@ Market prices, alerts and backtests for your trading, from official exchange and
 - ✅ Indicators: RSI, MACD, moving averages, Bollinger Bands, ATR, VWAP
 - ✅ Backtests with fees and slippage
 - ✅ Your trade history: import, round trips and the market context of every entry
-- ✅ Crypto (Binance, Coinbase, Kraken) and US stocks (Alpaca)
+- ✅ Crypto (Binance, Coinbase, Kraken), US stocks (Alpaca), stocks and futures (Interactive Brokers)
 - ✅ Plug in your own data source or broker, and cross-check sources
 - ✅ Practice orders on paper and testnet accounts, within the limits you set
 - ✅ Official APIs only, with your own access
