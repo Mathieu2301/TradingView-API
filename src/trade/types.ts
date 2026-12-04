@@ -91,7 +91,8 @@ export interface Balance {
 export interface Account {
   broker: string;
   /** Always true in this version: only paper and testnet accounts are supported. */
-  paper: true;
+  /** False for a real-money account. */
+  paper: boolean;
   /** Currency of `equity` and `cash`. */
   currency: string;
   /** Total value in `currency`. On a spot exchange: balances valued at the current bid, unpriced assets left out. */
@@ -124,14 +125,15 @@ export interface BrokerQuote {
 }
 
 /**
- * A paper or testnet trading account. Every method talks to the sandbox only: brokers refuse live endpoints.
- * Place orders through `guard(broker, limits)`, not directly.
+ * A trading account: a sandbox (`paper`, `testnet`) or, for the `*-live` brokers, a real-money account.
+ * Place orders through `guard(broker, limits)`, not directly: the guard only accepts a live broker when the
+ * trader's limits say `live: true`.
  */
 export interface Broker {
   readonly id: string;
-  /** `paper` (Alpaca) or `testnet` (Binance): never live in this version. */
-  readonly environment: 'paper' | 'testnet';
-  /** Host the broker sends requests to, checked against the sandbox list. */
+  /** `paper` (Alpaca, IBKR), `testnet` (Binance) or `live` (real money). */
+  readonly environment: 'paper' | 'testnet' | 'live';
+  /** Host the broker sends requests to, checked against `SANDBOX_HOSTS` or `LIVE_HOSTS`. */
   readonly host: string;
   /** Broker native form of the request, checked locally (no request). */
   normalize(request: OrderRequest): NormalizedOrder;

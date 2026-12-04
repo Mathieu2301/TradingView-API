@@ -4,7 +4,7 @@ import type { Instrument } from '../core/types.js';
 import { isRecord } from '../core/util.js';
 import type { Fill, FillQuery } from '../history/fill.js';
 import { resolveTime } from '../series/time.js';
-import { compact, decimal, normalizeRequest, placeOnce } from '../trade/common.js';
+import { compact, decimal, isLiveEngine, normalizeRequest, placeOnce } from '../trade/common.js';
 import type { Account, Broker, BrokerQuote, NormalizedOrder, Order, OrderQuery, OrderRequest, OrderStatus, OrderType, Position, TimeInForce } from '../trade/types.js';
 import { ibkrDate, IbkrGateway, type IbkrGatewayOptions } from './gateway.js';
 import { IbkrProvider, snapshotNumber } from './provider.js';
@@ -136,12 +136,12 @@ export class IbkrPaperBroker implements Broker {
     this.data = new IbkrProvider({ gateway: this.gateway });
   }
 
-  /** The account, once IBKR has said it is a paper account. Throws OrderRefusedError (`live`) otherwise. */
+  /** The account, once IBKR has said it is a paper account (any account for `ibkr-live`). Throws OrderRefusedError (`live`) otherwise. */
   async paperAccount(): Promise<string> {
     const accounts = await this.gateway.ready();
     const id = await this.gateway.account();
     const paper = accounts.isPaper ?? /^DU/.test(id);
-    if (!paper) {
+    if (!paper && !isLiveEngine(this.options)) {
       throw new OrderRefusedError(`ibkr-paper: account ${id} is not a paper account. Log the gateway in with your paper trading username; tickwire never trades a live IBKR account.`, { provider: ID, reason: 'live' });
     }
     return id;

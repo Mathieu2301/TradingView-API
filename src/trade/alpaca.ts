@@ -8,11 +8,12 @@ import { parseVenueSymbol } from '../history/fill.js';
 import { alpacaFills } from '../history/import/alpaca.js';
 import { client, credential, type ImportOptions } from '../history/import/common.js';
 import { resolveTime } from '../series/time.js';
-import { assertSandbox, compact, decimal, normalizeRequest, placeOnce } from './common.js';
+import { assertHost, compact, decimal, isLiveEngine, normalizeRequest, placeOnce } from './common.js';
 import type { Account, Broker, BrokerQuote, NormalizedOrder, Order, OrderQuery, OrderRequest, OrderStatus, OrderType, Position, TimeInForce } from './types.js';
 
 const ID = 'alpaca-paper';
 const PAPER = 'https://paper-api.alpaca.markets';
+const LIVE = 'https://api.alpaca.markets';
 const DATA = 'https://data.alpaca.markets';
 
 export interface AlpacaPaperOptions extends Omit<ImportOptions, 'from' | 'to' | 'onPage'> {
@@ -154,16 +155,21 @@ export class AlpacaPaperBroker implements Broker {
   private readonly data: HttpClient;
   private readonly headers: Record<string, string>;
   private readonly options: AlpacaPaperOptions;
+  private readonly live: boolean;
 
   constructor(options: AlpacaPaperOptions = {}) {
-    this.host = assertSandbox(ID, options.baseUrl ?? PAPER);
+    this.live = isLiveEngine(options);
+    const [id, base, keyVar, secretVar, what] = this.live
+      ? ['alpaca-live', LIVE, 'ALPACA_LIVE_API_KEY_ID', 'ALPACA_LIVE_API_SECRET_KEY', 'a trading key of your live Alpaca account']
+      : [ID, PAPER, 'APCA_API_KEY_ID', 'APCA_API_SECRET_KEY', 'the key of an Alpaca paper account'];
+    this.host = assertHost(id, options.baseUrl ?? base, this.live ? 'live' : 'sandbox');
     this.options = options;
     this.headers = {
-      'APCA-API-KEY-ID': credential(ID, options.keyId, 'APCA_API_KEY_ID', 'keyId', 'the key of an Alpaca paper account'),
-      'APCA-API-SECRET-KEY': credential(ID, options.secretKey, 'APCA_API_SECRET_KEY', 'secretKey', 'the key of an Alpaca paper account'),
+      'APCA-API-KEY-ID': credential(id, options.keyId, keyVar, 'keyId', what),
+      'APCA-API-SECRET-KEY': credential(id, options.secretKey, secretVar, 'secretKey', what),
     };
     // Trading API: 200 requests per minute per account.
-    this.http = client(ID, PAPER, options, { capacity: 10, refillPerSecond: 3 }, undefined, notAuth);
+    this.http = client(id, base, options, { capacity: 10, refillPerSecond: 3 }, undefined, notAuth);
     this.data = client(ID, DATA, { ...options, baseUrl: options.dataUrl ?? DATA }, { capacity: 10, refillPerSecond: 3 });
   }
 
@@ -272,7 +278,7 @@ export class AlpacaPaperBroker implements Broker {
     const fills = await alpacaFills({
       ...this.options,
       ...query,
-      paper: true,
+      paper: !this.live,
       keyId: this.headers['APCA-API-KEY-ID']!,
       secretKey: this.headers['APCA-API-SECRET-KEY']!,
     });

@@ -141,10 +141,11 @@ export {
   type Position,
   type TimeInForce,
 } from './trade/types.js';
-export { SANDBOX_HOSTS, newClientOrderId } from './trade/common.js';
+export { LIVE_HOSTS, SANDBOX_HOSTS, newClientOrderId } from './trade/common.js';
+export { AlpacaLiveBroker, BinanceLiveBroker, IbkrLiveBroker } from './trade/live.js';
 export { AlpacaPaperBroker, alpacaAccount, alpacaOrder, alpacaPosition, type AlpacaPaperOptions } from './trade/alpaca.js';
 export { BinanceTestnetBroker, binanceOrder, type BinanceTestnetOptions } from './trade/binance.js';
-export { BROKER_IDS, createBroker, type BrokerId } from './trade/index.js';
+export { BROKER_IDS, LIVE_BROKER_IDS, SANDBOX_BROKER_IDS, createBroker, type BrokerId } from './trade/index.js';
 export {
   defaultStateDir,
   engageKillSwitch,

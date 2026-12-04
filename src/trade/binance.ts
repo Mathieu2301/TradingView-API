@@ -8,11 +8,12 @@ import { parseVenueSymbol, type Fill, type FillQuery } from '../history/fill.js'
 import { binanceFills, binanceSignature } from '../history/import/binance.js';
 import { client, credential, type ImportOptions } from '../history/import/common.js';
 import { resolveTime } from '../series/time.js';
-import { assertSandbox, compact, decimal, normalizeRequest, placeOnce } from './common.js';
+import { assertHost, compact, decimal, isLiveEngine, normalizeRequest, placeOnce } from './common.js';
 import type { Account, Balance, Broker, BrokerQuote, NormalizedOrder, Order, OrderQuery, OrderRequest, OrderStatus, OrderType, Position, TimeInForce } from './types.js';
 
 const ID = 'binance-testnet';
 const TESTNET = 'https://testnet.binance.vision';
+const LIVE = 'https://api.binance.com';
 
 export interface BinanceTestnetOptions extends Omit<ImportOptions, 'from' | 'to' | 'onPage'> {
   /** Testnet key (default `BINANCE_TESTNET_API_KEY`), made on testnet.binance.vision. A real Binance key does not work there. */
@@ -184,15 +185,21 @@ export class BinanceTestnetBroker implements Broker {
   private readonly clock: Clock;
   private readonly options: BinanceTestnetOptions;
   private readonly valuation: string;
+  private readonly base: string;
 
   constructor(options: BinanceTestnetOptions = {}) {
-    this.host = assertSandbox(ID, options.baseUrl ?? TESTNET);
+    const live = isLiveEngine(options);
+    const [id, base, keyVar, secretVar, what] = live
+      ? ['binance-live', LIVE, 'BINANCE_TRADE_API_KEY', 'BINANCE_TRADE_API_SECRET', 'a Binance key with spot trading enabled (not your read-only key)']
+      : [ID, TESTNET, 'BINANCE_TESTNET_API_KEY', 'BINANCE_TESTNET_API_SECRET', 'a key made on testnet.binance.vision'];
+    this.base = base;
+    this.host = assertHost(id, options.baseUrl ?? base, live ? 'live' : 'sandbox');
     this.options = options;
-    this.apiKey = credential(ID, options.apiKey, 'BINANCE_TESTNET_API_KEY', 'apiKey', 'a key made on testnet.binance.vision');
-    this.secret = credential(ID, options.apiSecret, 'BINANCE_TESTNET_API_SECRET', 'apiSecret', 'a key made on testnet.binance.vision');
+    this.apiKey = credential(id, options.apiKey, keyVar, 'apiKey', what);
+    this.secret = credential(id, options.apiSecret, secretVar, 'apiSecret', what);
     this.clock = options.clock ?? systemClock;
     this.valuation = (options.valuationAsset ?? 'USDT').toUpperCase();
-    this.http = client(ID, TESTNET, options, { capacity: 200, refillPerSecond: 40 }, (_s, body) => isRecord(body) && [-2014, -2015, -1022].includes(Number(body.code)));
+    this.http = client(id, base, options, { capacity: 200, refillPerSecond: 40 }, (_s, body) => isRecord(body) && [-2014, -2015, -1022].includes(Number(body.code)));
   }
 
   private async signed<T = unknown>(method: HttpMethod, path: string, params: Record<string, string>, weight = 1, retries?: number): Promise<T> {
@@ -331,7 +338,7 @@ export class BinanceTestnetBroker implements Broker {
 
   async fills(query: FillQuery & { instruments?: InstrumentLike[] } = {}): Promise<Fill[]> {
     if (!query.instruments?.length) throw new InvalidArgumentError('binance-testnet: pass instruments: Binance returns trades one pair at a time');
-    const fills = await binanceFills({ ...this.options, ...query, instruments: query.instruments, baseUrl: this.options.baseUrl ?? TESTNET, apiKey: this.apiKey, apiSecret: this.secret });
+    const fills = await binanceFills({ ...this.options, ...query, instruments: query.instruments, baseUrl: this.options.baseUrl ?? this.base, apiKey: this.apiKey, apiSecret: this.secret });
     return fills.map((f) => ({ ...f, provider: ID }));
   }
 }

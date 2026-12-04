@@ -196,9 +196,9 @@ const q = await ibkr.getQuote('GC@2027-02');        // q.availability: 'realtime
 
 ## Orders on a paper account
 
-This version places orders on **sandboxes only**: an Alpaca paper account (`alpaca-paper`), the Binance Spot
-Test Network (`binance-testnet`) and an Interactive Brokers paper account (`ibkr-paper`). No real money is involved, and there is no way to point a broker at a live
-endpoint: TickWire refuses it.
+Sandboxes: an Alpaca paper account (`alpaca-paper`), the Binance Spot Test Network (`binance-testnet`) and an
+Interactive Brokers paper account (`ibkr-paper`). No real money is involved. Real-money brokers exist too
+(see [Orders with real money](#orders-with-real-money)); the guard refuses them unless the trader turned them on.
 
 Your role does not change. You assist a trader who trades by hand: practise the trader's confirmed rules on
 paper, show them what you would have done, and only place an order when they asked for it, within the limits
@@ -265,12 +265,45 @@ Shell: `tickwire order place alpaca-paper AAPL buy 2 --price 190` (or `ibkr-pape
 come from `--guard limits.json` or `~/.local/state/tickwire/guard.json`. Also `tickwire account`, `positions` and
 `orders <broker>`.
 
+## Orders with real money
+
+`alpaca-live`, `binance-live` and `ibkr-live` place orders on the trader's real account. They work like the
+sandbox brokers, with three differences:
+
+- **The trader turns it on, never you.** The guard refuses a live broker unless the limits contain
+  `live: true`, a `dailyLossLimit` and a `maxOrderSize`. Never add `live: true` yourself, never raise a limit to
+  get an order through, and never move a script from a sandbox to a live broker without the trader asking.
+- **Keys of their own.** `ALPACA_LIVE_API_KEY_ID` / `ALPACA_LIVE_API_SECRET_KEY` (a live Alpaca trading key),
+  `BINANCE_TRADE_API_KEY` / `BINANCE_TRADE_API_SECRET` (a Binance key with spot trading enabled; the read-only
+  `BINANCE_API_KEY` used for imports is never used for orders), and for IBKR the gateway logged in with the live
+  username. The trader creates them; ask them to restrict the key to their IP where the venue allows it, and
+  never to enable withdrawals.
+- **No confirmation by default.** Once the limits are set, orders inside them go out without a question. Pass
+  `confirm` if the trader wants to approve each one. Test the same script with `dryRun: true` (or on the
+  sandbox) first.
+
+```ts
+import { AlpacaLiveBroker, guard } from 'tickwire';
+const broker = guard(new AlpacaLiveBroker(), {
+  live: true,                 // set by the trader
+  instruments: ['AAPL'],
+  maxOrderNotional: 500,
+  maxOrderSize: 5,
+  dailyLossLimit: 100,
+  maxOrdersPerDay: 5,
+});
+```
+
+The kill switch (`broker.kill()`, `tickwire kill alpaca-live`) works the same and stops every guard sharing the
+state directory, sandbox and live. Report every live order to the trader. Losses are real: TickWire gives no
+advice and no guarantee, and the trader is responsible for every order sent from their account.
+
 ## Errors
 
 Every error extends `TickwireError`:
 - `RateLimitError`: wait `retryAfterMs`, then retry.
 - `AuthenticationError`: the key is missing or was rejected. Ask the user.
 - `NotSupportedError`: this provider does not offer that timeframe or market.
-- `OrderRefusedError`: the guard refused an order (`reason`). Nothing was sent.
+- `OrderRefusedError`: the guard refused an order (`reason`), or a live broker without `live: true`. Nothing was sent.
 
 On the command line, errors are JSON on stderr. The exit code is 2 for a bad argument and 1 for any other error.

@@ -189,9 +189,8 @@ Notes:
 
 ## Paper and testnet orders
 
-TickWire places orders on sandboxes only: two sandbox hosts (`SANDBOX_HOSTS`) and an Interactive Brokers paper
-account behind your own gateway. There is no live
-trading in this version. Checked against the official docs and terms on 2026-12-04; tested against the
+Sandbox brokers send orders to two sandbox hosts only (`SANDBOX_HOSTS`) or to an Interactive Brokers paper
+account behind your own gateway. The live brokers are listed after this section. Checked against the official docs and terms on 2026-12-04; tested against the
 documentation's examples.
 
 | Broker | Host | Endpoints | Keys | Limits |
@@ -226,3 +225,18 @@ documentation's examples.
   yet against a live paper account.
 - **Duplicates:** order requests are sent once, never retried blindly. When the answer is lost (timeout, 5xx) or
   the venue says the client id is taken, TickWire looks the order up by its client id before trying again.
+
+## Live orders
+
+| Broker | Host | Keys |
+|---|---|---|
+| `alpaca-live` | `https://api.alpaca.markets` (same Trading API v2 endpoints as paper) | live trading key: `ALPACA_LIVE_API_KEY_ID`, `ALPACA_LIVE_API_SECRET_KEY` |
+| `binance-live` | `https://api.binance.com` (same Spot API endpoints as the testnet) | key with spot trading enabled: `BINANCE_TRADE_API_KEY`, `BINANCE_TRADE_API_SECRET` |
+| `ibkr-live` | your Client Portal Gateway, `https://localhost:5000/v1/api` | none: the gateway logged in with your live username |
+
+- `guard()` refuses these brokers unless the limits contain `live: true`, `dailyLossLimit` and `maxOrderSize`.
+  Orders inside the limits are sent without confirmation unless you pass `confirm`.
+- Each venue allows API trading on your own account: Alpaca's Trading API, Binance's Spot API (keys with
+  "Enable Spot & Margin Trading"; restrict them to your IP and leave withdrawals off), IBKR's Web API for its
+  clients. The same terms as above apply, in particular Alpaca's limits on making the service available to others.
+- TickWire gives no advice and no warranty (ISC license). You are responsible for every order sent from your account.

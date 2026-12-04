@@ -2,13 +2,13 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { InvalidArgumentError } from '../core/errors.js';
 import { defaultStateDir, engageKillSwitch, guard, releaseKillSwitch, type GuardLimits } from './guard.js';
-import { BROKER_IDS, createBroker } from './index.js';
+import { createBroker, LIVE_BROKER_IDS, SANDBOX_BROKER_IDS } from './index.js';
 import type { OrderRequest, OrderSide, OrderType, TimeInForce } from './types.js';
 
 type Values = Record<string, unknown>;
 type Out = (value: unknown) => void;
 
-export const TRADE_HELP = `Paper and testnet trading (no real money; live endpoints are refused):
+export const TRADE_HELP = `Trading, on sandboxes or (with live: true in your limits) on your real-money account:
   tickwire account   <broker>
   tickwire positions <broker>
   tickwire orders    <broker> [--status open|closed|all] [--symbols BTC/USDT] [--since 1d] [--limit n]
@@ -17,12 +17,15 @@ export const TRADE_HELP = `Paper and testnet trading (no real money; live endpoi
   tickwire order cancel <broker> <order-id> [--symbols BTC/USDT]   (--all: every open order)
   tickwire kill [<broker>...] [--reason text]    refuse all new orders and cancel open ones; tickwire resume to undo
 
-Brokers: ${BROKER_IDS.join(', ')} (keys: APCA_API_KEY_ID/APCA_API_SECRET_KEY of the paper account,
+Sandbox brokers: ${SANDBOX_BROKER_IDS.join(', ')} (keys: APCA_API_KEY_ID/APCA_API_SECRET_KEY of the paper account,
 BINANCE_TESTNET_API_KEY/BINANCE_TESTNET_API_SECRET from testnet.binance.vision; ibkr-paper: your gateway logged in
 with the paper username).
+Real money: ${LIVE_BROKER_IDS.join(', ')} (keys: ALPACA_LIVE_API_KEY_ID/ALPACA_LIVE_API_SECRET_KEY,
+BINANCE_TRADE_API_KEY/BINANCE_TRADE_API_SECRET; ibkr-live: your gateway logged in with your live username). Refused
+unless the limits have "live": true, "dailyLossLimit" and "maxOrderSize".
 order place is a dry run unless --submit: every limit is checked, nothing is sent. Limits come from
 --guard <file.json>, $TICKWIRE_GUARD or <state dir>/guard.json, for example
-{ "instruments": ["BTC/USDT"], "maxOrderNotional": 100, "maxPosition": 0.01, "dailyLossLimit": 50, "maxOrdersPerDay": 10 }.
+{ "instruments": ["BTC/USDT"], "maxOrderNotional": 100, "maxOrderSize": 0.002, "maxPosition": 0.01, "dailyLossLimit": 50, "maxOrdersPerDay": 10 }.
 State (kill switch, daily counters, journal.jsonl): $TICKWIRE_STATE or ~/.local/state/tickwire.`;
 
 function need(pos: string[], n: number, usage: string): string[] {
