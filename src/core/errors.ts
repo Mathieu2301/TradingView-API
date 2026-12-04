@@ -70,7 +70,13 @@ export type RefusalReason =
   | 'daily_orders'
   | 'price_unknown'
   | 'not_confirmed'
-  | 'invalid';
+  | 'invalid'
+  | 'mint'
+  | 'slippage'
+  | 'priority_fee'
+  | 'price_impact'
+  | 'simulation'
+  | 'transaction';
 
 /** The order guard refused an order, or a broker was pointed at a live (real-money) endpoint. Nothing was sent. */
 export class OrderRefusedError extends TickwireError {

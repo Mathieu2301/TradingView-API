@@ -120,6 +120,26 @@ Checked on 2026-12-04 against the [IBKR Web API documentation](https://www.inter
   [Web API](https://www.interactivebrokers.com/docs/web-api/) ·
   [Market data subscriptions](https://www.interactivebrokers.com/en/pricing/research-news-marketdata.php)
 
+## Solana and Jupiter
+
+| What | Endpoint | Access |
+|---|---|---|
+| Wallet balances, swap history, simulation, sending | Solana JSON-RPC, `SOLANA_RPC_URL` (default `https://api.mainnet.solana.com`) | public endpoint, or your own RPC provider's URL |
+| Prices (`jupiter` provider, wallet valuation, route checks) | `https://api.jup.ag/price/v3` | keyless, or your own free key in `JUPITER_API_KEY` |
+| Swap routes and instructions | `https://api.jup.ag/swap/v2/build` (Metis routing, no Jupiter swap fee) | same |
+
+- **Rate limits.** The public Solana endpoints allow about 100 requests per 10 s per IP (40 per method) and are
+  not meant for production: TickWire stays at 3 per second there, 10 per second on another URL. Jupiter allows
+  about one request every 2 s without a key and one per second with a free key; TickWire paces itself accordingly.
+- **Terms.** Jupiter's API is offered under its own SDK & API License Agreement: each user calls it with their
+  own access, the swap routing is labelled "Metis", and apps that show Jupiter's results are asked to credit
+  "Powered by Jupiter". TickWire redistributes nothing; you are bound by those terms when you use it.
+- **Networks.** Jupiter routes on mainnet only, so swaps refuse an RPC serving devnet or testnet (checked by
+  genesis hash). Reading balances and history works on any cluster.
+- **What is signed.** `solana` returns unsigned transactions; `solana-live` signs locally with the key in
+  `SOLANA_HOT_WALLET_KEY` and sends through your RPC. Every transaction is simulated before it is returned or sent.
+- `jupiter` gives `getQuote` only (a reference price from USD prices, bid = ask); it has no candles or streams.
+
 ## Your own sources
 
 Any source of candles can be plugged in: a broker's API, a data vendor, your own files. You are responsible
@@ -233,6 +253,7 @@ documentation's examples.
 | `alpaca-live` | `https://api.alpaca.markets` (same Trading API v2 endpoints as paper) | live trading key: `ALPACA_LIVE_API_KEY_ID`, `ALPACA_LIVE_API_SECRET_KEY` |
 | `binance-live` | `https://api.binance.com` (same Spot API endpoints as the testnet) | key with spot trading enabled: `BINANCE_TRADE_API_KEY`, `BINANCE_TRADE_API_SECRET` |
 | `ibkr-live` | your Client Portal Gateway, `https://localhost:5000/v1/api` | none: the gateway logged in with your live username |
+| `solana-live` | `https://api.jup.ag` for routes, your Solana RPC to send | hot wallet key: `SOLANA_HOT_WALLET_KEY` (a dedicated wallet with small funds) |
 
 - `guard()` refuses these brokers unless the limits contain `live: true`, `dailyLossLimit` and `maxOrderSize`.
   Orders inside the limits are sent without confirmation unless you pass `confirm`.

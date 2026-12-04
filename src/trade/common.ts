@@ -6,7 +6,7 @@ import type { NormalizedOrder, Order, OrderRequest, OrderType, TimeInForce } fro
 export const SANDBOX_HOSTS: readonly string[] = ['paper-api.alpaca.markets', 'testnet.binance.vision'];
 
 /** Real-money hosts, used only by the `*-live` brokers (IBKR goes through the user's own local gateway). */
-export const LIVE_HOSTS: readonly string[] = ['api.alpaca.markets', 'api.binance.com'];
+export const LIVE_HOSTS: readonly string[] = ['api.alpaca.markets', 'api.binance.com', 'api.jup.ag'];
 
 /** Hosts allowed in tests and local mocks, never on a network. */
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;

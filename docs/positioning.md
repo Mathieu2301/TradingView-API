@@ -73,7 +73,7 @@ TickWire aims to replace the stack an agent would otherwise patch together: CCXT
 - **Not a data redistributor.** Each user fetches their own data with their own access, under each provider's terms ([providers.md](providers.md)).
 - **Not a CCXT clone.** It does not chase venue count for its own sake.
 
-## Scope of v0.6 and next steps
+## Scope of v0.7 and next steps
 
 | Item | Status | Next |
 |---|---|---|
@@ -87,6 +87,7 @@ TickWire aims to replace the stack an agent would otherwise patch together: CCXT
 | Interactive Brokers: stocks and futures market data, contract lookup, guarded paper orders, through the user's own Client Portal Gateway | done in 0.5 (`IbkrProvider`, `IbkrPaperBroker`, `IbkrGateway`, `tickwire ibkr`) | checked against a live paper account |
 | Accounts and guarded orders on sandboxes: Alpaca paper, Binance Spot testnet; limits per order, position and day, allowed instruments, confirmation hook, dry run, idempotent client ids, kill switch, journal | done in 0.4 (`guard`, `AlpacaPaperBroker`, `BinanceTestnetBroker`, `tickwire order`) | checked on live sandbox accounts |
 | Real-money orders: `alpaca-live`, `binance-live`, `ibkr-live`, opt-in by the trader (`live: true`), loss and size limits required | done in 0.6 (`AlpacaLiveBroker`, `BinanceLiveBroker`, `IbkrLiveBroker`) | checked on a funded account |
+| On-chain: Solana wallet balances and swap history (public data), Jupiter prices, guarded swaps by mint (unsigned for the trader's wallet, or signed by a dedicated hot wallet) | done in 0.7 (`solanaBalances`, `importFills('solana')`, `JupiterProvider`, `SolanaBroker`, `SolanaLiveBroker`, `tickwire solana`) | EVM chains |
 | Agent guide in the package | done ([agents.md](agents.md)) | |
 | SVG charts, instrument search | | second |
 | Small CLI (candles, check, quote, cache, trades import, compare, check-provider, `--plugin`, account, positions, orders, order place/cancel, kill, resume) | done | |

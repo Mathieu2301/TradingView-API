@@ -24,8 +24,8 @@ const liveLimits: GuardOptions = { instruments: ['AAPL'], maxOrderNotional: 1000
 
 describe('live brokers', () => {
   it('point at the live hosts with their own keys', () => {
-    expect(LIVE_HOSTS).toEqual(['api.alpaca.markets', 'api.binance.com']);
-    expect(LIVE_BROKER_IDS).toEqual(['alpaca-live', 'binance-live', 'ibkr-live']);
+    expect(LIVE_HOSTS).toEqual(['api.alpaca.markets', 'api.binance.com', 'api.jup.ag']);
+    expect(LIVE_BROKER_IDS).toEqual(['alpaca-live', 'binance-live', 'ibkr-live', 'solana-live']);
     const a = createBroker('alpaca-live', alpacaKeys);
     expect(a).toBeInstanceOf(AlpacaLiveBroker);
     expect(a).toMatchObject({ id: 'alpaca-live', environment: 'live', host: 'api.alpaca.markets' });

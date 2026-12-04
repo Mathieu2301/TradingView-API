@@ -5,7 +5,7 @@ import { InvalidArgumentError, OrderRefusedError, type RefusalReason } from '../
 import { instrument as toInstrument, type InstrumentLike } from '../core/instrument.js';
 import type { Instrument } from '../core/types.js';
 import { assertHost } from './common.js';
-import { isOrderOpen, type Account, type Broker, type NormalizedOrder, type Order, type OrderRequest, type Position } from './types.js';
+import { isOrderOpen, type Account, type Broker, type BrokerEnvironment, type NormalizedOrder, type Order, type OrderRequest, type Position } from './types.js';
 
 /** Limits set by the trader. Every order goes through all of them; none can be turned off from the order itself. */
 export interface GuardLimits {
@@ -30,12 +30,25 @@ export interface GuardLimits {
    * should turn it on. A live guard also needs `dailyLossLimit` and `maxOrderSize`.
    */
   live?: boolean;
+  /**
+   * On-chain brokers (`solana`, `solana-live`): the only token mints the agent may swap, on both sides of a swap.
+   * Required for them. Mints, never tickers: anyone can create a token with a known ticker.
+   */
+  allowedMints?: string[];
+  /** On-chain swaps: most slippage an order may accept, in basis points (default 50, i.e. 0.5 %). */
+  maxSlippageBps?: number;
+  /** On-chain swaps: most priority fee per transaction, in lamports (default 100 000, i.e. 0.0001 SOL). */
+  maxPriorityFeeLamports?: number;
+  /** On-chain swaps: most gap between the route's price and the reference price, in basis points (default 100). */
+  maxPriceImpactBps?: number;
 }
+
+export const SWAP_DEFAULTS = { maxSlippageBps: 50, maxPriorityFeeLamports: 100_000, maxPriceImpactBps: 100 } as const;
 
 /** What the guard is about to send, given to `confirm` and returned by dry runs. */
 export interface OrderProposal {
   broker: string;
-  environment: 'paper' | 'testnet' | 'live';
+  environment: BrokerEnvironment;
   order: NormalizedOrder;
   /** Price used to value the order: the limit price, or the current ask (buy) or bid (sell). */
   price: number;
@@ -189,7 +202,20 @@ function checkLimits(limits: GuardLimits): Instrument[] {
   positive(limits.maxPositionNotional, 'maxPositionNotional');
   positive(limits.dailyLossLimit, 'dailyLossLimit');
   if (limits.maxOrdersPerDay !== undefined && !(Number.isInteger(limits.maxOrdersPerDay) && limits.maxOrdersPerDay > 0)) throw new InvalidArgumentError('guard: maxOrdersPerDay must be a positive integer');
+  checkSwapLimits(limits);
   return limits.instruments.map((i) => toInstrument(i));
+}
+
+function checkSwapLimits(limits: GuardLimits): void {
+  const integer = (v: number | undefined, name: string, max: number) => {
+    if (v !== undefined && !(Number.isInteger(v) && v >= 0 && v <= max)) throw new InvalidArgumentError(`guard: ${name} must be an integer from 0 to ${max}`);
+  };
+  integer(limits.maxSlippageBps, 'maxSlippageBps', 10_000);
+  integer(limits.maxPriceImpactBps, 'maxPriceImpactBps', 10_000);
+  integer(limits.maxPriorityFeeLamports, 'maxPriorityFeeLamports', 1e9);
+  if (limits.allowedMints !== undefined && !(Array.isArray(limits.allowedMints) && limits.allowedMints.every((m) => typeof m === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m)))) {
+    throw new InvalidArgumentError('guard: allowedMints must be a list of token mint addresses');
+  }
 }
 
 /** Same holding? Crypto by base asset (a spot balance has no quote), anything else by symbol. */
@@ -219,15 +245,11 @@ function referencePrice(order: NormalizedOrder, quote: { bid: number; ask: numbe
 
 const utcDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-/**
- * Put a broker behind the trader's limits. Refuses anything but a paper or testnet broker, then checks every
- * order: kill switch, allowed instruments, order size and value, position after the order (open orders
- * included), shorting, daily loss and order count, and the trader's confirmation. Placing twice with the same
- * `clientOrderId` returns the first order instead of sending another.
- */
 /** Sandboxes always; a live broker only when the trader opted in, with a loss limit and a size limit. */
 function checkEnvironment(broker: Broker, options: GuardOptions): void {
   const env: string = broker.environment;
+  if ((broker.network || env === 'unsigned') && !options.allowedMints?.length) throw new InvalidArgumentError(`${broker.id}: an on-chain guard needs allowedMints, the token mints the agent may swap`);
+  if (env === 'unsigned') return;
   if (env === 'paper' || env === 'testnet') {
     assertHost(broker.id, `https://${broker.host}`, 'sandbox');
     return;
@@ -242,6 +264,13 @@ function checkEnvironment(broker: Broker, options: GuardOptions): void {
   assertHost(broker.id, `https://${broker.host}`, 'live');
 }
 
+/**
+ * Put a broker behind the trader's limits. Refuses a live broker without live: true and its limits, and an on-chain broker
+ * without allowedMints, then checks every
+ * order: kill switch, allowed instruments, order size and value, position after the order (open orders
+ * included), shorting, daily loss and order count, and the trader's confirmation. Placing twice with the same
+ * `clientOrderId` returns the first order instead of sending another.
+ */
 export function guard(broker: Broker, options: GuardOptions): GuardedBroker {
   checkEnvironment(broker, options);
   const allowed = checkLimits(options);
@@ -305,10 +334,39 @@ export function guard(broker: Broker, options: GuardOptions): GuardedBroker {
     return { dayPnl, day };
   };
 
+  /** Mints and caps of an on-chain swap: both mints allowed, slippage within the trader's cap. */
+  const withSwapCaps = async (order: NormalizedOrder, request: OrderRequest): Promise<NormalizedOrder> => {
+    if (!order.swap) return order;
+    const mints = options.allowedMints ?? [];
+    for (const mint of [order.swap.inputMint, order.swap.outputMint]) if (!mints.includes(mint)) await refuse('mint', `token ${mint} is not in the allowed mints`, order);
+    const cap = options.maxSlippageBps ?? SWAP_DEFAULTS.maxSlippageBps;
+    const slippage = request.slippageBps ?? cap;
+    if (!(Number.isInteger(slippage) && slippage >= 0)) throw new InvalidArgumentError('slippageBps must be a whole number of basis points');
+    if (slippage > cap) await refuse('slippage', `slippage ${slippage} bps is over the limit of ${cap} bps`, order);
+    const swap = {
+      ...order.swap,
+      slippageBps: slippage,
+      maxPriorityFeeLamports: options.maxPriorityFeeLamports ?? SWAP_DEFAULTS.maxPriorityFeeLamports,
+      maxPriceImpactBps: options.maxPriceImpactBps ?? SWAP_DEFAULTS.maxPriceImpactBps,
+    };
+    return { ...order, swap };
+  };
+
+  /** Run a broker call; a refusal from the broker itself (simulation, route checks) is journaled like the guard's own. */
+  const brokerCall = async <T>(order: NormalizedOrder, call: () => Promise<T>): Promise<T> => {
+    try {
+      return await call();
+    } catch (error) {
+      if (error instanceof OrderRefusedError) await emit({ action: 'refused', reason: error.reason, message: error.message, clientOrderId: order.clientOrderId });
+      throw error;
+    }
+  };
+
   const propose = async (request: OrderRequest): Promise<{ proposal: OrderProposal; day: DayState } | { existing: Order }> => {
     if (await (await state()).killed()) await refuse('kill_switch', 'the kill switch is on: no new orders until it is released (resume(), or tickwire resume)');
-    const order = broker.normalize(request);
-    if (!allowed.some((i) => i.symbol === order.instrument.symbol)) await refuse('instrument', `${order.instrument.symbol} is not in the allowed instruments (${limits.instruments.join(', ')})`, order);
+    const normalized = broker.normalize(request);
+    if (!allowed.some((i) => i.symbol === normalized.instrument.symbol)) await refuse('instrument', `${normalized.instrument.symbol} is not in the allowed instruments (${limits.instruments.join(', ')})`, normalized);
+    const order = await withSwapCaps(normalized, request);
     if (request.clientOrderId !== undefined) {
       const existing = await broker.getOrder({ clientOrderId: order.clientOrderId, instrument: order.instrument });
       if (existing) return { existing };
@@ -343,13 +401,13 @@ export function guard(broker: Broker, options: GuardOptions): GuardedBroker {
       const { proposal, day } = p;
       if (options.confirm && !(await options.confirm(proposal))) await refuse('not_confirmed', 'the order was not confirmed', proposal.order);
       if (options.dryRun) {
-        await broker.testOrder?.(proposal.order);
+        if (broker.testOrder) await brokerCall(proposal.order, () => broker.testOrder!(proposal.order));
         await emit({ action: 'dry_run', clientOrderId: proposal.order.clientOrderId, proposal });
         return { status: 'dry_run', proposal };
       }
       // Count the order before sending it: a crash after the send must not free a slot.
       await (await state()).setDay(broker.id, { ...day, orders: day.orders + 1 });
-      const order = await broker.placeOrder(proposal.order);
+      const order = await brokerCall(proposal.order, () => broker.placeOrder(proposal.order));
       await emit({ action: 'placed', clientOrderId: order.clientOrderId, orderId: order.id, proposal });
       return { status: 'placed', order, proposal };
     },

@@ -6,8 +6,9 @@ import { BinanceProvider } from './binance.js';
 import { CoinbaseProvider } from './coinbase.js';
 import { KrakenProvider } from './kraken.js';
 import { IbkrProvider } from '../ibkr/provider.js';
+import { JupiterProvider } from '../solana/jupiter.js';
 
-export const PROVIDER_IDS = ['binance', 'coinbase', 'kraken', 'alpaca', 'ibkr'] as const;
+export const PROVIDER_IDS = ['binance', 'coinbase', 'kraken', 'alpaca', 'ibkr', 'jupiter'] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 /** `true` for a built-in id or one added with `registerProvider`. */
@@ -18,7 +19,7 @@ export function hasProvider(id: string): boolean {
 /**
  * A provider by id: a built-in one, or a custom source added with `registerProvider`.
  * Alpaca reads `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` unless keys are passed; `ibkr` talks to the local
- * Client Portal Gateway (`IBKR_GATEWAY_URL`).
+ * Client Portal Gateway (`IBKR_GATEWAY_URL`); `jupiter` gives Solana token prices (`JUPITER_API_KEY` optional).
  */
 export function createProvider(id: string, options: AlpacaOptions = {}): Provider {
   switch (id.toLowerCase()) {
@@ -32,6 +33,8 @@ export function createProvider(id: string, options: AlpacaOptions = {}): Provide
       return new AlpacaProvider(options);
     case 'ibkr':
       return new IbkrProvider(options.clock ? { clock: options.clock } : {});
+    case 'jupiter':
+      return new JupiterProvider({ ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.clock ? { clock: options.clock } : {}) });
     default: {
       const factory = registeredFactory(id);
       if (factory) return factory(options as Record<string, unknown>);

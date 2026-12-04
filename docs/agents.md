@@ -298,12 +298,60 @@ The kill switch (`broker.kill()`, `tickwire kill alpaca-live`) works the same an
 state directory, sandbox and live. Report every live order to the trader. Losses are real: TickWire gives no
 advice and no guarantee, and the trader is responsible for every order sent from their account.
 
+## Solana wallets and swaps
+
+Read a wallet from public chain data, no key needed: `solanaBalances({ address })` (SOL and every token, valued
+in USD with Jupiter's prices) and `importFills('solana', { address })` (its swaps as fills, ready for `roundTrips`,
+`loadTripContext` and the summaries). Shell: `tickwire solana balances --address <wallet>`,
+`tickwire trades import solana --address <wallet> --since 90d`. The address can also come from
+`SOLANA_WALLET_ADDRESS`; the RPC from `SOLANA_RPC_URL` (default: the public mainnet endpoint, rate limited).
+
+**Tokens by mint, never by ticker.** Anyone can create a token called USDC. The built-in names (SOL, USDC, USDT,
+PYUSD, JITOSOL, MSOL, BSOL, JUP, BONK, WIF) map to their official mints; any other token is given by its mint, or
+named by the trader with `tokens: { NAME: '<mint>' }` (`--tokens NAME=<mint>`, `TICKWIRE_SOLANA_TOKENS`). Never look
+a mint up by its ticker on your own and trade it.
+
+Swaps go through Jupiter (Metis routing) and the guard, which needs the mints both sides may touch:
+
+```ts
+import { guard, SolanaBroker, SOL_MINT, USDC_MINT } from 'tickwire';
+const broker = guard(new SolanaBroker({ address: 'TRADER_WALLET' }), {
+  instruments: ['SOL/USDC'],
+  allowedMints: [SOL_MINT, USDC_MINT], // required on chain
+  maxOrderNotional: 50,
+  dailyLossLimit: 25,
+  maxSlippageBps: 50,                 // default 50 (0.5 %)
+  maxPriorityFeeLamports: 100_000,    // default 0.0001 SOL per transaction
+  maxPriceImpactBps: 100,             // default 1 %, against Jupiter's reference price
+});
+const r = await broker.placeOrder({ instrument: 'SOL/USDC', side: 'buy', notional: 20 });
+// r.order.transaction.unsigned: base64 transaction for the trader to sign in their wallet within about a minute
+```
+
+- **`solana` (default) never moves funds.** It builds the swap, checks it (only the wallet signs; only the
+  System, Token, Token-2022, Associated Token, Compute Budget, Memo and Jupiter programs are called; amount,
+  slippage, priority fee and route price within the limits), simulates it on mainnet, and returns it unsigned.
+  The trader signs and sends it from their own wallet (MetaMask, Phantom…). Nothing happens if they don't.
+- **`solana-live` signs with a hot wallet.** Its key comes from `SOLANA_HOT_WALLET_KEY` (a `solana-keygen` JSON
+  array or a base58 key), never from a file in the project, and is never logged. It needs the same limits as the
+  other live brokers: `live: true`, `dailyLossLimit` and `maxOrderSize`, set by the trader. The signed bytes are
+  simulated with their signature before being sent, then resent until confirmed or expired. **Ask the trader for
+  a dedicated wallet holding small funds, never their main wallet.**
+- Market swaps only: a buy spends a fixed `notional` of the quote, a sell a fixed `size` of the base. Each
+  transaction carries a memo `tickwire:<clientOrderId>`, so `getOrder({ clientOrderId, instrument })` finds a swap
+  that landed even after a restart.
+- `dryRun: true` builds and simulates (with the signature on `solana-live`) and sends nothing. The kill switch
+  works as everywhere; on `solana` it drops the prepared transactions it still holds.
+- Refusals come back as `OrderRefusedError` with `reason` `mint`, `slippage`, `price_impact`, `simulation` or
+  `transaction`, and are written to the journal.
+
 ## Errors
 
 Every error extends `TickwireError`:
 - `RateLimitError`: wait `retryAfterMs`, then retry.
 - `AuthenticationError`: the key is missing or was rejected. Ask the user.
 - `NotSupportedError`: this provider does not offer that timeframe or market.
-- `OrderRefusedError`: the guard refused an order (`reason`), or a live broker without `live: true`. Nothing was sent.
+- `OrderRefusedError`: the guard refused an order (`reason`), a live broker without `live: true`, or a swap that
+  failed its checks or its simulation. Nothing was sent.
 
 On the command line, errors are JSON on stderr. The exit code is 2 for a bad argument and 1 for any other error.

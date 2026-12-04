@@ -130,6 +130,7 @@ export {
   type Account,
   type Balance,
   type Broker,
+  type BrokerEnvironment,
   type BrokerQuote,
   type NormalizedOrder,
   type Order,
@@ -139,18 +140,21 @@ export {
   type OrderStatus,
   type OrderType,
   type Position,
+  type PreparedTransaction,
+  type SwapParams,
   type TimeInForce,
 } from './trade/types.js';
 export { LIVE_HOSTS, SANDBOX_HOSTS, newClientOrderId } from './trade/common.js';
 export { AlpacaLiveBroker, BinanceLiveBroker, IbkrLiveBroker } from './trade/live.js';
 export { AlpacaPaperBroker, alpacaAccount, alpacaOrder, alpacaPosition, type AlpacaPaperOptions } from './trade/alpaca.js';
 export { BinanceTestnetBroker, binanceOrder, type BinanceTestnetOptions } from './trade/binance.js';
-export { BROKER_IDS, LIVE_BROKER_IDS, SANDBOX_BROKER_IDS, createBroker, type BrokerId } from './trade/index.js';
+export { BROKER_IDS, LIVE_BROKER_IDS, SANDBOX_BROKER_IDS, UNSIGNED_BROKER_IDS, createBroker, type BrokerId, type BrokerOptions } from './trade/index.js';
 export {
   defaultStateDir,
   engageKillSwitch,
   guard,
   releaseKillSwitch,
+  SWAP_DEFAULTS,
   type GuardEvent,
   type GuardLimits,
   type GuardOptions,
@@ -158,6 +162,18 @@ export {
   type GuardedBroker,
   type OrderProposal,
 } from './trade/guard.js';
+
+// Solana: wallet balances, swap history, Jupiter prices, and swaps behind the guard.
+export { SolanaBroker, SolanaLiveBroker, type SolanaBrokerOptions, type SolanaLiveBrokerOptions } from './solana/broker.js';
+export { solanaBalances, type WalletBalances, type WalletOptions, type WalletToken } from './solana/wallet.js';
+export { ownerChanges, solanaFills, swapFill, swapLegs, type OwnerChanges, type SolanaFillsOptions, type SwapLegs } from './solana/history.js';
+export { JupiterClient, JupiterProvider, JUPITER_API, JUPITER_PROGRAM, type JupiterBuild, type JupiterOptions } from './solana/jupiter.js';
+export { SolanaRpc, SOLANA_CLUSTERS, GENESIS_HASHES, type SolanaCluster, type SolanaRpcOptions } from './solana/rpc.js';
+export { TokenBook, SOLANA_TOKENS, SOL_MINT, USDC_MINT, fromRaw, toRaw, type SolanaToken } from './solana/tokens.js';
+export { SolanaSigner, associatedTokenAddress, findProgramAddress, isAddress, verifySignature } from './solana/keys.js';
+export { planSwap, SWAP_PROGRAMS, type SwapPlan, type SwapRequest } from './solana/swap.js';
+export { decodeTransaction, type DecodedTransaction } from './solana/tx.js';
+export { base58Decode, base58Encode } from './solana/base58.js';
 
 // Interactive Brokers, through the user's own Client Portal Gateway.
 export {
