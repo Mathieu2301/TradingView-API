@@ -57,17 +57,26 @@ function status(raw: unknown, filled: number, total: number | undefined): OrderS
   return s === 'open' && filled > 0 && (total === undefined || filled < total) ? 'partially_filled' : s;
 }
 
+/** The first field present: live order rows use camelCase, the order status endpoint snake_case. */
+const field = (row: Record<string, unknown>, ...keys: string[]): unknown => keys.map((k) => row[k]).find((v) => v !== undefined && v !== null);
+
+/** STP keeps its trigger in `price`; STP LMT has the limit in `price` and the trigger in `auxPrice`. */
+function orderPrices(type: OrderType, price: number | undefined, aux: number | undefined): { limitPrice?: number | undefined; stopPrice?: number | undefined } {
+  if (type === 'limit') return { limitPrice: price };
+  if (type === 'stop') return { stopPrice: price };
+  if (type === 'stop_limit') return { limitPrice: price, stopPrice: aux };
+  return {};
+}
+
 /** An order row (`/iserver/account/orders` or `/iserver/account/order/status/{id}`) to an Order. */
 export function ibkrOrder(row: Record<string, unknown>, inst: Instrument): Order {
-  const id = str(String(row.orderId ?? row.order_id ?? ''));
+  const id = str(String(field(row, 'orderId', 'order_id') ?? ''));
   if (!id) throw new ProviderError('ibkr-paper: unexpected order payload', { provider: ID });
-  const filledSize = n(row.filledQuantity ?? row.cum_fill) ?? 0;
-  const size = n(row.totalSize ?? row.total_size ?? row.size);
-  const type = ibkrOrderType(row.origOrderType ?? row.orderType ?? row.order_type);
-  const avg = n(row.avgPrice ?? row.average_price);
-  const time = n(row.lastExecutionTime_r ?? row.order_time_r);
-  const price = n(row.price ?? row.limit_price);
-  const aux = n(row.auxPrice ?? row.stop_price);
+  const filledSize = n(field(row, 'filledQuantity', 'cum_fill')) ?? 0;
+  const size = n(field(row, 'totalSize', 'total_size', 'size'));
+  const type = ibkrOrderType(field(row, 'origOrderType', 'orderType', 'order_type'));
+  const avg = n(field(row, 'avgPrice', 'average_price'));
+  const time = n(field(row, 'lastExecutionTime_r', 'order_time_r'));
   return compact({
     broker: ID,
     id,
@@ -75,14 +84,12 @@ export function ibkrOrder(row: Record<string, unknown>, inst: Instrument): Order
     instrument: inst,
     side: /^S/i.test(String(row.side ?? '')) ? 'sell' : 'buy',
     type,
-    status: status(row.status ?? row.order_status, filledSize, size),
-    timeInForce: ibkrTif(row.timeInForce ?? row.tif),
+    status: status(field(row, 'status', 'order_status'), filledSize, size),
+    timeInForce: ibkrTif(field(row, 'timeInForce', 'tif')),
     size,
     filledSize,
     avgFillPrice: avg && avg > 0 ? avg : undefined,
-    // STP keeps its trigger in `price`; STP LMT has the limit in `price` and the trigger in `auxPrice`.
-    limitPrice: type === 'limit' || type === 'stop_limit' ? price : undefined,
-    stopPrice: type === 'stop' ? price : type === 'stop_limit' ? aux : undefined,
+    ...orderPrices(type, n(field(row, 'price', 'limit_price')), n(field(row, 'auxPrice', 'stop_price'))),
     createdAt: time ?? Date.now(),
   });
 }
@@ -239,17 +246,11 @@ export class IbkrPaperBroker implements Broker {
   }
 
   async listOrders(query: OrderQuery = {}): Promise<Order[]> {
-    const wanted = query.status ?? 'open';
-    const symbols = query.instruments?.map((i) => toInstrument(i).symbol);
-    const from = query.from !== undefined ? resolveTime(query.from, Date.now()) : undefined;
+    const keep = orderFilter(query);
     const out: Order[] = [];
     for (const row of await this.rows()) {
       const o = ibkrOrder(row, await this.instrumentOf(row));
-      const open = o.status === 'pending' || o.status === 'open' || o.status === 'partially_filled';
-      if (wanted === 'open' ? !open : wanted === 'closed' ? open : false) continue;
-      if (symbols && !symbols.includes(o.instrument.symbol)) continue;
-      if (from !== undefined && o.createdAt < from) continue;
-      out.push(o);
+      if (keep(o)) out.push(o);
     }
     return out.slice(0, query.limit ?? 100);
   }
@@ -327,6 +328,17 @@ export class IbkrPaperBroker implements Broker {
     }
     return out.sort((a, b) => a.time - b.time);
   }
+}
+
+function orderFilter(query: OrderQuery): (o: Order) => boolean {
+  const wanted = query.status ?? 'open';
+  const symbols = query.instruments?.map((i) => toInstrument(i).symbol);
+  const from = query.from !== undefined ? resolveTime(query.from, Date.now()) : undefined;
+  return (o) => {
+    const open = o.status === 'pending' || o.status === 'open' || o.status === 'partially_filled';
+    if (wanted !== 'all' && open !== (wanted === 'open')) return false;
+    return (!symbols || symbols.includes(o.instrument.symbol)) && (from === undefined || o.createdAt >= from);
+  };
 }
 
 /** A `/portfolio/{accountId}/positions/{page}` row to a Position (size in shares or contracts, negative when short). */

@@ -295,20 +295,10 @@ export class IbkrGateway {
   async instrumentOf(conid: number, hint: { symbol?: string | undefined; secType?: string | undefined; expiry?: string | undefined }): Promise<Instrument> {
     const seen = this.byConid.get(conid);
     if (seen) return seen.instrument;
-    const native = String(conid);
     const secType = (hint.secType ?? '').toUpperCase();
     const symbol = hint.symbol?.trim().toUpperCase();
-    let inst: Instrument;
-    try {
-      if ((secType === 'STK' || secType === '') && symbol) inst = toInstrument(symbol, { assetClass: 'stock', native });
-      else if (secType === 'FUT' && symbol) {
-        const expiry = hint.expiry ?? (await this.info(conid).catch(() => undefined))?.expiry;
-        inst = toInstrument(expiry ? `${symbol}@${expiry.slice(0, 7)}` : symbol, { assetClass: 'future', native });
-      } else if (secType === 'CASH' && symbol?.includes('.')) inst = toInstrument(symbol.replace('.', '/'), { assetClass: 'forex', native });
-      else inst = toInstrument(symbol ?? native, { native });
-    } catch {
-      inst = toInstrument(native, { native });
-    }
+    const expiry = secType === 'FUT' && symbol && !hint.expiry ? (await this.info(conid).catch(() => undefined))?.expiry : hint.expiry;
+    const inst = rowInstrument(String(conid), secType, symbol, expiry);
     this.byConid.set(conid, { conid, instrument: inst, secType: secType || 'STK', multiplier: 1 });
     return inst;
   }
@@ -355,6 +345,19 @@ export class IbkrGateway {
     const body = await this.call<unknown>('GET', `/iserver/contract/${conid}/info`);
     if (!isRecord(body)) throw new ProviderError(`ibkr: no contract ${conid}`, { provider: ID });
     return parseInfo(conid, body);
+  }
+}
+
+/** Rebuild an instrument from an order, position or fill row; the conid stays as `native`. */
+function rowInstrument(native: string, secType: string, symbol: string | undefined, expiry: string | undefined): Instrument {
+  try {
+    if (!symbol) return toInstrument(native, { native });
+    if (secType === 'STK' || secType === '') return toInstrument(symbol, { assetClass: 'stock', native });
+    if (secType === 'FUT') return toInstrument(expiry ? `${symbol}@${expiry.slice(0, 7)}` : symbol, { assetClass: 'future', native });
+    if (secType === 'CASH' && symbol.includes('.')) return toInstrument(symbol.replace('.', '/'), { assetClass: 'forex', native });
+    return toInstrument(symbol, { native });
+  } catch {
+    return toInstrument(native, { native });
   }
 }
 
