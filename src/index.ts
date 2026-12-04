@@ -4,9 +4,11 @@ export {
   InvalidArgumentError,
   NetworkError,
   NotSupportedError,
+  OrderRefusedError,
   ProviderError,
   RateLimitError,
   TickwireError,
+  type RefusalReason,
 } from './core/errors.js';
 export { parseTimeframe, timeframeToMs, type ParsedTimeframe, type Timeframe, type TimeframeUnit } from './core/timeframe.js';
 export { instrument, type InstrumentLike, type InstrumentOptions } from './core/instrument.js';
@@ -122,3 +124,36 @@ export {
   type StatsOptions,
   type TradeStats,
 } from './history/summary.js';
+
+export {
+  isOrderOpen,
+  type Account,
+  type Balance,
+  type Broker,
+  type BrokerQuote,
+  type NormalizedOrder,
+  type Order,
+  type OrderQuery,
+  type OrderRequest,
+  type OrderSide,
+  type OrderStatus,
+  type OrderType,
+  type Position,
+  type TimeInForce,
+} from './trade/types.js';
+export { SANDBOX_HOSTS, newClientOrderId } from './trade/common.js';
+export { AlpacaPaperBroker, alpacaAccount, alpacaOrder, alpacaPosition, type AlpacaPaperOptions } from './trade/alpaca.js';
+export { BinanceTestnetBroker, binanceOrder, type BinanceTestnetOptions } from './trade/binance.js';
+export { BROKER_IDS, createBroker, type BrokerId } from './trade/index.js';
+export {
+  defaultStateDir,
+  engageKillSwitch,
+  guard,
+  releaseKillSwitch,
+  type GuardEvent,
+  type GuardLimits,
+  type GuardOptions,
+  type GuardResult,
+  type GuardedBroker,
+  type OrderProposal,
+} from './trade/guard.js';

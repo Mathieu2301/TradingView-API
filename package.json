@@ -1,7 +1,7 @@
 {
   "name": "tickwire",
   "version": "0.3.0",
-  "description": "Market toolkit for AI agents that write code: reliable candle series with a local cache, 24/7 watchers, indicators, backtests and trade history analysis on official exchange and broker APIs.",
+  "description": "Market toolkit for AI agents that write code: reliable candle series with a local cache, 24/7 watchers, indicators, backtests, trade history analysis and guarded paper orders on official exchange and broker APIs.",
   "license": "ISC",
   "author": "Mathieu Colmon",
   "type": "module",
@@ -24,7 +24,9 @@
     "kraken",
     "alpaca",
     "trade-history",
-    "trading-journal"
+    "trading-journal",
+    "paper-trading",
+    "testnet"
   ],
   "engines": {
     "node": ">=20"

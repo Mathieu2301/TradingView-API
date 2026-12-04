@@ -18,6 +18,7 @@ import { compareCandles } from './connect/compare.js';
 import { loadPlugin } from './connect/plugin.js';
 import { registeredProviders } from './connect/registry.js';
 import { PROVIDER_IDS } from './providers/create.js';
+import { TRADE_COMMANDS, TRADE_HELP } from './trade/cli.js';
 
 const HELP = `tickwire: market data from the command line. Output is JSON on stdout; errors are JSON on stderr.
 
@@ -50,6 +51,8 @@ Trades import reads the trader's own read-only key from the environment: BINANCE
 COINBASE_API_KEY/COINBASE_API_SECRET/COINBASE_API_PASSPHRASE, KRAKEN_API_KEY/KRAKEN_API_SECRET, APCA_* (--paper).
 Binance and Coinbase need --symbols. binance-convert reads Binance Convert conversions (same key; --symbols filters,
 --since defaults to 2019-01-01). A .csv path reads a venue export instead. Default output: a summary plus the fills.
+
+${TRADE_HELP}
 
 Examples:
   tickwire candles binance BTC/USDT 1h --since 7d
@@ -235,6 +238,7 @@ const COMMANDS: Record<string, (pos: string[], values: Values) => Promise<void>>
   compare: compareCommand,
   'check-provider': checkProviderCommand,
   providers: providersCommand,
+  ...Object.fromEntries(Object.entries(TRADE_COMMANDS).map(([k, f]) => [k, (pos: string[], values: Values) => f(pos, values, out)])),
 };
 
 async function main(argv: string[]) {
@@ -253,6 +257,17 @@ async function main(argv: string[]) {
       paper: { type: 'boolean' },
       stream: { type: 'boolean' },
       plugin: { type: 'string', multiple: true },
+      status: { type: 'string' },
+      notional: { type: 'string' },
+      price: { type: 'string' },
+      stop: { type: 'string' },
+      type: { type: 'string' },
+      tif: { type: 'string' },
+      'client-id': { type: 'string' },
+      submit: { type: 'boolean' },
+      all: { type: 'boolean' },
+      guard: { type: 'string' },
+      reason: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });

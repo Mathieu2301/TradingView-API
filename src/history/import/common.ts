@@ -15,9 +15,9 @@ export function env(name: string): string | undefined {
 }
 
 /** First defined value, or an AuthenticationError naming what to set. */
-export function credential(provider: string, value: string | undefined, envName: string, option: string): string {
+export function credential(provider: string, value: string | undefined, envName: string, option: string, hint = 'a read-only key is enough'): string {
   const v = value ?? env(envName);
-  if (!v) throw new AuthenticationError(`${provider}: missing ${option}. Set ${envName} or pass ${option} (a read-only key is enough).`, { provider });
+  if (!v) throw new AuthenticationError(`${provider}: missing ${option}. Set ${envName} or pass ${option} (${hint}).`, { provider });
   return v;
 }
 
@@ -35,7 +35,22 @@ function bodyMessage(body: unknown): string | undefined {
   return typeof body === 'string' && body.trim() ? body.trim().slice(0, 160) : undefined;
 }
 
-export function client(provider: string, baseUrl: string, options: ImportOptions, rateLimit: RateLimitOptions, auth?: (status: number, body: unknown) => boolean): HttpClient {
+function bodyCode(body: unknown): string | undefined {
+  return isRecord(body) && (typeof body.code === 'number' || typeof body.code === 'string') ? String(body.code) : undefined;
+}
+
+/**
+ * HTTP client of a signed venue API. `auth` flags more answers as rejected credentials; `notAuth` flags 401/403
+ * answers that are something else (Alpaca answers 403 to an order beyond buying power).
+ */
+export function client(
+  provider: string,
+  baseUrl: string,
+  options: ImportOptions,
+  rateLimit: RateLimitOptions,
+  auth?: (status: number, body: unknown) => boolean,
+  notAuth?: (status: number, body: unknown) => boolean,
+): HttpClient {
   const clock = options.clock ?? systemClock;
   return new HttpClient({
     provider,
@@ -47,14 +62,15 @@ export function client(provider: string, baseUrl: string, options: ImportOptions
     ...(options.retries !== undefined ? { retries: options.retries } : {}),
     mapError: (status, body, headers): TickwireError | undefined => {
       const message = bodyMessage(body);
-      if (status === 401 || status === 403 || auth?.(status, body)) {
+      if (((status === 401 || status === 403) && !notAuth?.(status, body)) || auth?.(status, body)) {
         return new AuthenticationError(`${provider}: credentials rejected (HTTP ${status}${message ? `: ${message}` : ''})`, { provider });
       }
       if (status === 429 || status === 418) {
         const after = retryAfterMs(headers);
         return new RateLimitError(`${provider}: rate limited (HTTP ${status})`, { provider, ...(after !== undefined ? { retryAfterMs: after } : {}) });
       }
-      if (message) return new ProviderError(`${provider}: ${message}`, { provider, status });
+      const code = bodyCode(body);
+      if (message) return new ProviderError(`${provider}: ${message}`, { provider, status, ...(code !== undefined ? { code } : {}) });
       return undefined;
     },
   });

@@ -151,3 +151,31 @@ Notes:
 - Alpaca: fills carry no fee. Fees are separate activities, and crypto fees are posted at the end of the day.
 - The same terms as for market data apply: the data is for the trader's own use.
 
+
+## Paper and testnet orders
+
+TickWire places orders on two sandboxes only, and refuses any other host (`SANDBOX_HOSTS`). There is no live
+trading in this version. Checked against the official docs and terms on 2026-12-04; tested against the
+documentation's examples.
+
+| Broker | Host | Endpoints | Keys | Limits |
+|---|---|---|---|---|
+| `alpaca-paper` | `https://paper-api.alpaca.markets` | `POST/GET/DELETE /v2/orders`, `GET /v2/orders:by_client_order_id`, `GET /v2/positions`, `GET /v2/account`; quotes from `data.alpaca.markets` | paper account key (`APCA-API-KEY-ID` / `APCA-API-SECRET-KEY`); paper and live keys are different | 200 requests per minute per account; TickWire stays at 180 |
+| `binance-testnet` | `https://testnet.binance.vision` | `POST /api/v3/order` (weight 1, `FULL` answer), `POST /api/v3/order/test` (dry runs), `GET`/`DELETE /api/v3/order` (4 / 1), `GET /api/v3/openOrders` (6, 80 without symbol), `DELETE /api/v3/openOrders` (1), `GET /api/v3/allOrders` (20), `GET /api/v3/account` (20), `GET /api/v3/ticker/bookTicker` (2 / 4) | key made on testnet.binance.vision (GitHub login; HMAC keys) | the exchange's limits, per IP; read `exchangeInfo` on the testnet |
+
+- **Alpaca paper:** anyone can open a paper-only account with an email address; it starts with $100k of
+  simulated money. Orders fill when they become marketable against the NBBO; size is not checked against
+  liquidity, and about 10 % of orders fill partially at random. Crypto orders are market, limit or
+  stop_limit, `gtc` or `ioc`. Stock orders by amount (`notional`) are market `day` orders. Alpaca's Terms and
+  Conditions limit use to personal, non-commercial purposes; making the service available to others through
+  your own application needs 30 days' written notice to Alpaca.
+  [Paper trading](https://docs.alpaca.markets/docs/paper-trading) ·
+  [Terms and Conditions](https://files.alpaca.markets/disclosures/library/TermsAndConditions.pdf)
+- **Binance Spot Test Network:** funds are virtual and cannot be moved in or out; the network is reset about
+  once a month without notice, orders included. Its prices and order books are its own, not the real market's.
+  The [TestNet terms](https://www.binance.com/en/about-legal/terms-testnets) allow testing and engineering only:
+  no commercial use, no live deployment, and no use as a basis for trading or advice to anyone.
+  `newClientOrderId` is only unique among open orders: the guard looks an id up before sending it again.
+  [Testnet](https://testnet.binance.vision/) · [Spot API](https://developers.binance.com/en/docs/products/spot/rest-api)
+- **Duplicates:** order requests are sent once, never retried blindly. When the answer is lost (timeout, 5xx) or
+  the venue says the client id is taken, TickWire looks the order up by its client id before trying again.

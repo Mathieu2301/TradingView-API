@@ -18,6 +18,7 @@ Market prices, alerts and backtests for your trading, from official exchange and
 - ✅ Your trade history: import, round trips and the market context of every entry
 - ✅ Crypto (Binance, Coinbase, Kraken) and US stocks (Alpaca)
 - ✅ Plug in your own data source or broker, and cross-check sources
+- ✅ Practice orders on paper and testnet accounts, within the limits you set
 - ✅ Official APIs only, with your own access
 - ✅ Made for AI agents that write code
 
