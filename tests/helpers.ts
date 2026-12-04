@@ -31,7 +31,8 @@ export function mockFetch(routes: Route[]) {
     const route = queue[i]!;
     if (!route.repeat) queue.splice(i, 1);
     const body = typeof route.body === 'string' ? route.body : JSON.stringify(route.body);
-    return new Response(body, { status: route.status ?? 200, headers: route.headers ?? {} });
+    const status = route.status ?? 200;
+    return new Response(status === 204 ? null : body, { status, headers: route.headers ?? {} });
   };
   return { fetch, calls };
 }

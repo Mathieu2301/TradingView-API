@@ -33,14 +33,18 @@ export interface RequestOptions {
 
 /** A request about to be sent; `sign` may add headers or change the URL and body (called again on each retry). */
 export interface PreparedRequest {
-  method: 'GET' | 'POST';
+  method: HttpMethod;
   url: string;
   body?: string;
   headers: Record<string, string>;
 }
 
+export type HttpMethod = 'GET' | 'POST' | 'DELETE';
+
 export interface SendOptions extends RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: HttpMethod;
+  /** Override the client's retry count for this request (0 for a request that must not be sent twice). */
+  retries?: number;
   query?: Query;
   body?: string;
   /** Called before every attempt, so timestamps and nonces are fresh on retries. */
@@ -83,7 +87,8 @@ export class HttpClient {
 
   /** Any method, optional per-attempt signing; returns the parsed body and the response headers. */
   async send<T = unknown>(path: string, request: SendOptions = {}): Promise<SendResult<T>> {
-    const { limiter, clock, retries } = this.options;
+    const { limiter, clock } = this.options;
+    const retries = request.retries ?? this.options.retries;
     const url = this.url(path, request.query);
     for (let attempt = 0; ; attempt++) {
       await limiter.acquire(request.weight ?? 1, request.signal);

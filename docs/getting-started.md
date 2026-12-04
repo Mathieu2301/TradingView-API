@@ -176,6 +176,33 @@ combined or compared: see [Your own sources](providers.md#your-own-sources).
 
 **Your use of each source is governed by that provider's terms, not by TickWire.** Most of them limit market data to personal, research or internal use, forbid redistributing it, and are not available in every country. TickWire hosts and redistributes no data, and is not affiliated with or endorsed by any provider. Read [docs/providers.md](providers.md) for each provider's endpoints, rate limits and terms before you use it.
 
+## Paper orders
+
+Orders go to sandboxes only, an Alpaca paper account or the Binance Spot Test Network, and always through a
+guard holding your limits. Live endpoints are refused.
+
+```ts
+import { BinanceTestnetBroker, guard } from 'tickwire';
+const broker = guard(new BinanceTestnetBroker(), { // BINANCE_TESTNET_API_KEY / BINANCE_TESTNET_API_SECRET
+  instruments: ['BTC/USDT'],
+  maxOrderNotional: 100,
+  dailyLossLimit: 50,
+});
+const r = await broker.placeOrder({ instrument: 'BTC/USDT', side: 'buy', notional: 20, clientOrderId: 'first-test' });
+console.log(r.status, r.status === 'placed' ? r.order.fills : undefined);
+await broker.kill('done for today'); // refuse new orders and cancel open ones; broker.resume() undoes it
+```
+
+| Broker | Keys | Markets |
+|---|---|---|
+| `AlpacaPaperBroker` (`alpaca-paper`) | paper account key: `APCA_API_KEY_ID`, `APCA_API_SECRET_KEY` | US stocks, crypto |
+| `BinanceTestnetBroker` (`binance-testnet`) | testnet.binance.vision key: `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | crypto spot |
+
+The limits (`maxOrderSize`, `maxPosition`, `maxPositionNotional`, `maxOrdersPerDay`, `allowShort`, `confirm`,
+`dryRun`) and the kill switch are described in the [guide for agents](agents.md#orders-on-a-paper-account).
+Command line: `tickwire order place binance-testnet BTC/USDT buy 0.001` (dry run, `--submit` to send),
+`tickwire orders`, `positions`, `account`, `kill`, `resume`.
+
 ## Errors
 
 Everything thrown by TickWire extends `TickwireError`:
@@ -188,6 +215,7 @@ Everything thrown by TickWire extends `TickwireError`:
 | `RateLimitError` | the provider rate-limited you (`retryAfterMs` when known) |
 | `NetworkError` | the provider could not be reached or timed out |
 | `ProviderError` | the provider returned an error (`status`, `code`) or an unexpected payload |
+| `OrderRefusedError` | the order guard refused an order (`reason`); nothing was sent |
 
 Requests are retried on network errors, 5xx and 429 answers (twice by default, `retries` option), honouring `Retry-After`.
 

@@ -56,3 +56,29 @@ export class ProviderError extends TickwireError {
     if (options.code !== undefined) this.code = options.code;
   }
 }
+
+/** Why the order guard refused an order. */
+export type RefusalReason =
+  | 'live'
+  | 'kill_switch'
+  | 'instrument'
+  | 'size'
+  | 'notional'
+  | 'position'
+  | 'short'
+  | 'daily_loss'
+  | 'daily_orders'
+  | 'price_unknown'
+  | 'not_confirmed'
+  | 'invalid';
+
+/** The order guard refused an order, or a broker was pointed at a live (real-money) endpoint. Nothing was sent. */
+export class OrderRefusedError extends TickwireError {
+  override readonly name = 'OrderRefusedError';
+  readonly reason: RefusalReason;
+
+  constructor(message: string, options: { provider?: string; reason: RefusalReason }) {
+    super(message, options);
+    this.reason = options.reason;
+  }
+}

@@ -291,11 +291,13 @@ function sourceFor(options: LoadContextOptions, trip: RoundTrip, cache: Map<stri
     const got = p(trip.instrument, trip.provider);
     return 'getCandles' in got ? { provider: got, instrument: trip.instrument } : got;
   }
-  if (!hasProvider(trip.provider)) {
+  // Paper and testnet fills (`alpaca-paper`, `binance-testnet`) read the venue's market data.
+  const venue = trip.provider.replace(/-(paper|testnet)$/, '');
+  if (!hasProvider(venue)) {
     throw new InvalidArgumentError(`No candles provider for trips from "${trip.provider}": pass options.provider`);
   }
-  let made = cache.get(trip.provider);
-  if (!made) cache.set(trip.provider, (made = createProvider(trip.provider)));
+  let made = cache.get(venue);
+  if (!made) cache.set(venue, (made = createProvider(venue)));
   return { provider: made, instrument: trip.instrument };
 }
 

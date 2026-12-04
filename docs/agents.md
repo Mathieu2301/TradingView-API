@@ -161,11 +161,72 @@ console.log(summarize(test.filter(rule)), summarize(test.filter((t) => !rule(t))
 
 Full script: [`examples/learn-strategy.mjs`](../examples/learn-strategy.mjs). The importers follow each venue's documented API. They are tested against the documentation's examples, not yet against live accounts: if one fails on a real account, report the error message.
 
+## Orders on a paper account
+
+This version places orders on **sandboxes only**: an Alpaca paper account (`alpaca-paper`) and the Binance Spot
+Test Network (`binance-testnet`). No real money is involved, and there is no way to point a broker at a live
+endpoint: TickWire refuses it.
+
+Your role does not change. You assist a trader who trades by hand: practise the trader's confirmed rules on
+paper, show them what you would have done, and only place an order when they asked for it, within the limits
+they set. Never present a paper result as advice.
+
+**1. Ask the trader for their limits, and write them down.** Every order goes through `guard()`, and the guard
+needs at least the instruments you may trade and the largest order value:
+
+```ts
+import { AlpacaPaperBroker, guard } from 'tickwire';
+const broker = guard(new AlpacaPaperBroker(), {   // APCA_API_KEY_ID / APCA_API_SECRET_KEY of the PAPER account
+  instruments: ['AAPL', 'BTC/USD'],
+  maxOrderNotional: 500,      // per order, in the quote currency
+  maxPosition: 20,            // per instrument after the order, open orders included (base units)
+  dailyLossLimit: 200,        // past this loss today, only orders that reduce a position go through
+  maxOrdersPerDay: 10,
+  confirm: async (p) => askTheTrader(p), // optional: your own way to get a yes
+});
+const r = await broker.placeOrder({ instrument: 'AAPL', side: 'buy', size: 2, limitPrice: 190, clientOrderId: 'aapl-breakout-1204' });
+// r.status: 'placed' (r.order), 'existing' (that clientOrderId was already sent), or 'dry_run'
+```
+
+- A refused order throws `OrderRefusedError`, with `reason`: `instrument`, `notional`, `size`, `position`,
+  `short`, `daily_loss`, `daily_orders`, `price_unknown`, `not_confirmed`, `kill_switch` or `live`. Tell the
+  trader which limit stopped it. Never change the limits yourself to get an order through.
+- **Give every order a `clientOrderId` you can rebuild** (the setup and the day, for example). If your script
+  restarts and places the same order again, the guard returns the first one instead of sending a second.
+- `dryRun: true` (or `broker.preview(request)`) runs every check and sends nothing. On Binance it also asks
+  the exchange to validate the order. Use it to show the trader what would happen.
+- Market orders are valued at the current ask (buy) or bid (sell), limit orders at their limit price.
+  Shorting is off unless `allowShort: true`, and never allowed on crypto.
+
+**2. Kill switch.** `broker.kill('reason')` refuses every new order, in every script that shares the state
+directory, and cancels the open orders of that broker. `broker.resume()` releases it. Use it the moment the
+trader says stop, or when something looks wrong. Shell: `tickwire kill alpaca-paper binance-testnet`, then
+`tickwire resume`.
+
+**3. Read the account.** `broker.broker` is the raw broker: `getAccount()`, `getPositions()`,
+`listOrders({ status: 'open' })`, `cancelOrder({ id })`, and `fills({ from: '1d' })`, which returns the same
+`Fill` shape as `importFills`, so `roundTrips` and `summarize` work on paper trades too. Every decision is
+written to `journal.jsonl` in the state directory (`$TICKWIRE_STATE`, default `~/.local/state/tickwire`).
+
+**Binance testnet:**
+- The keys come from testnet.binance.vision (`BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET`). The
+  trader's real Binance key does not work there, and TickWire never reads it for orders.
+- Prices and order books are the testnet's own, not the real market's. The account is reset about once a
+  month without notice.
+- Spot has no positions: each balance is reported as one, and the account comes with free balances in many
+  assets. Take them into account in `maxPosition`.
+- The testnet is for testing your order logic, not a basis for trading (its terms).
+
+Shell: `tickwire order place alpaca-paper AAPL buy 2 --price 190` is a dry run; add `--submit` to send. The limits
+come from `--guard limits.json` or `~/.local/state/tickwire/guard.json`. Also `tickwire account`, `positions` and
+`orders <broker>`.
+
 ## Errors
 
 Every error extends `TickwireError`:
 - `RateLimitError`: wait `retryAfterMs`, then retry.
 - `AuthenticationError`: the key is missing or was rejected. Ask the user.
 - `NotSupportedError`: this provider does not offer that timeframe or market.
+- `OrderRefusedError`: the guard refused an order (`reason`). Nothing was sent.
 
 On the command line, errors are JSON on stderr. The exit code is 2 for a bad argument and 1 for any other error.
