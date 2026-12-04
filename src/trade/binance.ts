@@ -303,9 +303,15 @@ export class BinanceTestnetBroker implements Broker {
 
   async getPositions(): Promise<Position[]> {
     const { balances } = await this.balances();
-    return balances
-      .filter((b) => b.asset !== this.valuation)
-      .map((b) => ({ broker: ID, instrument: toInstrument(`${b.asset}/${this.valuation}`), size: b.free + b.locked }));
+    // Testnet accounts can hold assets whose code is not a valid instrument (e.g. non-ASCII test tokens): skip them.
+    return balances.flatMap((b) => {
+      if (b.asset === this.valuation) return [];
+      try {
+        return [{ broker: ID, instrument: toInstrument(`${b.asset}/${this.valuation}`), size: b.free + b.locked }];
+      } catch {
+        return [];
+      }
+    });
   }
 
   async getAccount(): Promise<Account> {
