@@ -114,7 +114,7 @@ export function oandaInstrument(row: unknown): OandaInstrument {
     instrument: toInstrument(quote ? `${base}/${quote}` : base, { assetClass: 'forex', native: row.name }),
     type: String(row.type ?? ''),
     displayName: String(row.displayName ?? row.name),
-    pip: 10 ** n(row.pipLocation, 'pipLocation'),
+    pip: Number(`1e${n(row.pipLocation, 'pipLocation')}`),
     displayPrecision: n(row.displayPrecision, 'displayPrecision'),
     tradeUnitsPrecision: n(row.tradeUnitsPrecision ?? 0, 'tradeUnitsPrecision'),
     minimumTradeSize: n(row.minimumTradeSize ?? 1, 'minimumTradeSize'),
