@@ -1,0 +1,6 @@
+{
+  "orderCreateTransaction": { "id": "13", "accountID": "101-004-1234567-001", "time": "2026-12-04T11:21:00.100000000Z", "type": "MARKET_ORDER", "instrument": "EUR_USD", "units": "1000", "timeInForce": "FOK", "positionFill": "DEFAULT", "reason": "CLIENT_ORDER", "clientExtensions": { "id": "tw-abc", "tag": "tickwire" } },
+  "orderFillTransaction": { "id": "14", "accountID": "101-004-1234567-001", "time": "2026-12-04T11:21:00.100000000Z", "type": "ORDER_FILL", "orderID": "13", "clientOrderID": "tw-abc", "instrument": "EUR_USD", "units": "1000", "price": "1.08490", "fullVWAP": "1.08490", "reason": "MARKET_ORDER", "pl": "0.0000", "financing": "0.0000", "commission": "0.0000", "halfSpreadCost": "0.0700", "accountBalance": "100000.0000", "tradeOpened": { "tradeID": "14", "units": "1000", "price": "1.08490" } },
+  "relatedTransactionIDs": ["13", "14"],
+  "lastTransactionID": "14"
+}

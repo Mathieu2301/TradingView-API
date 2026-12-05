@@ -1,0 +1,8 @@
+{
+  "from": "2026-12-01T00:00:00.000000000Z", "to": "2026-12-05T00:00:00.000000000Z", "pageSize": 1000, "type": ["ORDER_FILL"], "count": 3,
+  "pages": [
+    "https://api-fxpractice.oanda.com/v3/accounts/101-004-1234567-001/transactions/idrange?from=1&to=14&type=ORDER_FILL",
+    "https://api-fxpractice.oanda.com/v3/accounts/101-004-1234567-001/transactions/idrange?from=15&to=30&type=ORDER_FILL"
+  ],
+  "lastTransactionID": "30"
+}

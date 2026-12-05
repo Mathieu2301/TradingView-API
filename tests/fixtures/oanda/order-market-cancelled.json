@@ -1,0 +1,6 @@
+{
+  "orderCreateTransaction": { "id": "15", "time": "2026-12-05T22:00:00.000000000Z", "type": "MARKET_ORDER", "instrument": "EUR_USD", "units": "-1000", "timeInForce": "FOK", "clientExtensions": { "id": "tw-closed" } },
+  "orderCancelTransaction": { "id": "16", "time": "2026-12-05T22:00:00.000000000Z", "type": "ORDER_CANCEL", "orderID": "15", "reason": "MARKET_HALTED" },
+  "relatedTransactionIDs": ["15", "16"],
+  "lastTransactionID": "16"
+}

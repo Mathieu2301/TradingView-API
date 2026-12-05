@@ -16,6 +16,7 @@ people will use.
 | `KrakenProvider` | none | crypto spot | 1m 5m 15m 30m 1h 4h 1d 1w 15d (latest 720 only) | trades, OHLC | 1 req/s, burst 3 |
 | `AlpacaProvider` | free Alpaca key | US stocks | 1-59m, 1-23h, 1d, 1w, 1/2/3/4/6/12M | trades, 1-minute bars | 180 req/min (free plan allows 200) |
 | `IbkrProvider` | your IBKR login, through your own Client Portal Gateway | stocks, futures (`ES@2026-12`), anything by conid | 1m 2m 3m 5m 10m 15m 30m 1h 2h 3h 4h 8h 1d 1w 1M | candles polled from history | 8 req/s overall (IBKR allows 10), history 1 call per 1.25 s, orders and trades 1 per 5.2 s |
+| `OandaProvider` | your OANDA personal access token (practice or live) | forex (`EUR/USD`), metals (`XAU/USD`), the CFDs your account offers | 5s 10s 15s 30s 1m 2m 4m 5m 10m 15m 30m 1h 2h 3h 4h 6h 8h 12h 1d 1w 1M | candles polled | 20 req/s (OANDA allows 120 per IP) |
 
 Every provider retries network errors, 5xx and 429 answers with backoff (honouring `Retry-After`), never
 retries a ban, and reconnects WebSocket streams with exponential backoff. You can lower the budgets with the
@@ -120,6 +121,40 @@ Checked on 2026-12-04 against the [IBKR Web API documentation](https://www.inter
   [Web API](https://www.interactivebrokers.com/docs/web-api/) ·
   [Market data subscriptions](https://www.interactivebrokers.com/en/pricing/research-news-marketdata.php)
 
+## OANDA
+
+Checked on 2026-12-05 against the [OANDA v20 REST reference](https://developer.oanda.com/rest-live-v20/introduction/)
+and the API License Agreements of OANDA Corporation (US), OANDA Europe (UK), OANDA Europe Markets (Malta) and OANDA
+Australia.
+
+- **Access:** an OANDA account that offers the v20 API, and a personal access token generated in its "Manage API
+  Access" page (you accept OANDA's API License Agreement there). Practice tokens open fxTrade Practice accounts
+  (free play money; who may open one depends on the country of residence), live tokens the real account. Set
+  `OANDA_PRACTICE_TOKEN` and/or `OANDA_LIVE_TOKEN`; when a token has several accounts, `OANDA_PRACTICE_ACCOUNT_ID`
+  or `OANDA_LIVE_ACCOUNT_ID`. The `oanda` provider uses practice unless `environment: 'live'` or
+  `OANDA_ENVIRONMENT=live`. Some OANDA entities (OANDA Global Markets, OANDA TMS in the EU) do not offer the v20 API.
+- **Instruments:** pairs written `BASE/QUOTE`: `EUR/USD`, `USD/JPY`, gold `XAU/USD`, silver `XAG/USD`, and CFDs
+  such as `SPX500/USD` where the account offers them. Any OANDA name can be passed as `native` (`DE30_EUR`).
+  `provider.instruments('METAL')` or `tickwire oanda instruments` lists what the account can trade.
+- **Candles:** `GET /v3/accounts/{id}/instruments/{instrument}/candles`, up to 5 000 per call, aligned on UTC
+  (`alignmentTimezone=UTC`, `dailyAlignment=0`, `weeklyAlignment=Monday`) so days start at 00:00 UTC like every
+  other TickWire source, not at OANDA's default 17:00 New York. Mid prices by default (`price: 'bid' | 'ask'` for
+  the others). `volume` is OANDA's tick count (number of price updates), not a traded volume. Forex closes from
+  Friday evening to Sunday evening (New York time): no candles then.
+- **Quotes:** `GET /v3/accounts/{id}/pricing`: best bid and ask with their liquidity, and `tradeable`.
+- **Limits:** 120 requests per second per IP address (HTTP 429 beyond), 20 open streams, 2 new connections per
+  second. TickWire stays at 20 requests per second.
+- **Terms:** the API License Agreements expressly license building your own interface, retrieving rates, reading
+  account and transaction history, and automated trading on practice or live, for your **internal use only**. Each
+  user needs their own token: never share a token, embed one in an app, or let other people use your account
+  through TickWire. OANDA prices must not be redistributed or shown to others (US §3.2(i) and §13, UK cl. 4.3(d)
+  and 18). OANDA asks that automated trading be tested on practice first and not be left unattended, and counts
+  arbitrage, scalping and pip-hunting strategies as unauthorized activity. TickWire is not affiliated with OANDA;
+  OANDA and fxTrade are OANDA's marks. The fixtures in this repository are made up, not OANDA data.
+  [v20 API](https://developer.oanda.com/rest-live-v20/introduction/) ·
+  [Best practices and limits](https://developer.oanda.com/rest-live-v20/best-practices/) ·
+  [Legal documents](https://www.oanda.com/us-en/legal/)
+
 ## Solana and Jupiter
 
 | What | Endpoint | Access |
@@ -192,6 +227,7 @@ against the documentation's examples; Binance (signature) and Binance Convert we
 | Coinbase Exchange | `GET /fills` | `CB-ACCESS-KEY/SIGN/TIMESTAMP/PASSPHRASE` (HMAC-SHA256) | `after` cursor from `CB-AFTER`, one product at a time | view |
 | Kraken | `POST /0/private/TradesHistory` | `API-Key` + `API-Sign` (HMAC-SHA512 with a nonce) | `with_cursor` / `cursor.next`, 100 per page | Query closed orders & trades |
 | Alpaca | `GET /v2/account/activities/FILL` | `APCA-API-KEY-ID` / `APCA-API-SECRET-KEY` | `page_token`, 100 per page; `paper: true` for paper accounts | (keys are account-wide) |
+| OANDA (`oanda`, `oanda-practice`) | `GET /v3/accounts/{id}/transactions?type=ORDER_FILL`, then its `pages` (`transactions/idrange`) | `Authorization: Bearer` token | windows of a year (the endpoint's maximum), 1 000 ids per page | (tokens are account-wide: OANDA has no read-only token) |
 
 Notes:
 - Binance Convert: only completed conversions (`orderStatus` SUCCESS) are kept. A conversion becomes a fill on the
@@ -204,12 +240,15 @@ Notes:
   from a CSV export instead.
 - Kraken: fees are reported in the quote currency.
 - Alpaca: fills carry no fee. Fees are separate activities, and crypto fees are posted at the end of the day.
+- OANDA: a fill's price is `fullVWAP` (the average price of the whole fill), its fee the `commission` plus any
+  guaranteed stop fee, in the account currency. The spread is in the price; financing (swap) is not a fill and is
+  left out. Without `from`, the import starts when the account was opened.
 - The same terms as for market data apply: the data is for the trader's own use.
 
 
 ## Paper and testnet orders
 
-Sandbox brokers send orders to two sandbox hosts only (`SANDBOX_HOSTS`) or to an Interactive Brokers paper
+Sandbox brokers send orders to the sandbox hosts only (`SANDBOX_HOSTS`) or to an Interactive Brokers paper
 account behind your own gateway. The live brokers are listed after this section. Checked against the official docs and terms on 2026-12-04; tested against the
 documentation's examples.
 
@@ -217,6 +256,7 @@ documentation's examples.
 |---|---|---|---|---|
 | `alpaca-paper` | `https://paper-api.alpaca.markets` | `POST/GET/DELETE /v2/orders`, `GET /v2/orders:by_client_order_id`, `GET /v2/positions`, `GET /v2/account`; quotes from `data.alpaca.markets` | paper account key (`APCA-API-KEY-ID` / `APCA-API-SECRET-KEY`); paper and live keys are different | 200 requests per minute per account; TickWire stays at 180 |
 | `binance-testnet` | `https://testnet.binance.vision` | `POST /api/v3/order` (weight 1, `FULL` answer), `POST /api/v3/order/test` (dry runs), `GET`/`DELETE /api/v3/order` (4 / 1), `GET /api/v3/openOrders` (6, 80 without symbol), `DELETE /api/v3/openOrders` (1), `GET /api/v3/allOrders` (20), `GET /api/v3/account` (20), `GET /api/v3/ticker/bookTicker` (2 / 4) | key made on testnet.binance.vision (GitHub login; HMAC keys) | the exchange's limits, per IP; read `exchangeInfo` on the testnet |
+| `oanda-practice` | `https://api-fxpractice.oanda.com` | `POST /v3/accounts/{id}/orders`, `GET /orders/{id or @clientId}`, `GET /pendingOrders`, `GET /orders?state=ALL`, `PUT /orders/{id}/cancel`, `GET /openPositions`, `GET /summary`, `GET /pricing`, `GET /instruments`, `GET /transactions` | practice token (`OANDA_PRACTICE_TOKEN`) | 120 requests per second per IP; TickWire stays at 20 |
 | `ibkr-paper` | your Client Portal Gateway, `https://localhost:5000/v1/api` | `POST /iserver/account/{acct}/orders`, `POST /iserver/reply/{id}`, `GET /iserver/account/orders`, `GET /iserver/account/order/status/{id}`, `DELETE /iserver/account/{acct}/order/{id}`, `GET /iserver/account/trades`, `GET /portfolio/accounts`, `/portfolio/{acct}/positions/{page}`, `/portfolio/{acct}/summary` | none: the gateway is logged in with the **paper** username | 1 order or account listing call per 5 s; 10 requests per second overall |
 
 - **Alpaca paper:** anyone can open a paper-only account with an email address; it starts with $100k of
@@ -243,6 +283,18 @@ documentation's examples.
   approved it, or calls your `onReply(messages)`. A futures order is valued at price × contract multiplier
   (ES: × 50), so `maxOrderNotional` is in dollars of exposure. Tested against the documentation's examples, not
   yet against a live paper account.
+- **OANDA practice:** an fxTrade Practice account comes with play money. OANDA has no account field that tells
+  practice from live: the host does, so `oanda-practice` only ever talks to `api-fxpractice.oanda.com` and checks it
+  before every call that touches the account. Sizes are in units of the base (EUR on `EUR/USD`, ounces on
+  `XAU/USD`), signed by the side; whole units on currencies (TickWire checks the instrument's
+  `tradeUnitsPrecision` and `maximumOrderUnits` before sending). Orders: market (`fok`, the default, or `ioc`),
+  limit and stop (`gtc` by default, `day` or `ioc`); no stop limit and no amount (`notional`). A market order OANDA
+  cannot fill (market closed) comes back `canceled`. The order is valued at size × price in the quote currency
+  (USD on `EUR/USD`, JPY on `USD/JPY`). Shorting a pair is ordinary on OANDA: set `allowShort: true` in the limits
+  to allow it. `cancelAll` and the kill switch cancel pending entry orders and leave the stop-losses and
+  take-profits attached to open trades in place. OANDA keeps a client id unique among pending orders only, and
+  the guard looks the id up before sending it again. Tested against made-up fixtures built from OANDA's reference,
+  not yet against a practice account.
 - **Duplicates:** order requests are sent once, never retried blindly. When the answer is lost (timeout, 5xx) or
   the venue says the client id is taken, TickWire looks the order up by its client id before trying again.
 
@@ -253,11 +305,14 @@ documentation's examples.
 | `alpaca-live` | `https://api.alpaca.markets` (same Trading API v2 endpoints as paper) | live trading key: `ALPACA_LIVE_API_KEY_ID`, `ALPACA_LIVE_API_SECRET_KEY` |
 | `binance-live` | `https://api.binance.com` (same Spot API endpoints as the testnet) | key with spot trading enabled: `BINANCE_TRADE_API_KEY`, `BINANCE_TRADE_API_SECRET` |
 | `ibkr-live` | your Client Portal Gateway, `https://localhost:5000/v1/api` | none: the gateway logged in with your live username |
+| `oanda-live` | `https://api-fxtrade.oanda.com` (same v20 endpoints as practice) | token of your live account: `OANDA_LIVE_TOKEN` (never the practice variable); `OANDA_LIVE_ACCOUNT_ID` if it has several |
 | `solana-live` | `https://api.jup.ag` for routes, your Solana RPC to send | hot wallet key: `SOLANA_HOT_WALLET_KEY` (a dedicated wallet with small funds) |
 
 - `guard()` refuses these brokers unless the limits contain `live: true`, `dailyLossLimit` and `maxOrderSize`.
   Orders inside the limits are sent without confirmation unless you pass `confirm`.
 - Each venue allows API trading on your own account: Alpaca's Trading API, Binance's Spot API (keys with
   "Enable Spot & Margin Trading"; restrict them to your IP and leave withdrawals off), IBKR's Web API for its
-  clients. The same terms as above apply, in particular Alpaca's limits on making the service available to others.
+  clients, OANDA's v20 API under its API License Agreement (automated trading allowed once tested on practice). The
+  same terms as above apply, in particular Alpaca's limits on making the service available to others and OANDA's
+  internal-use-only licence.
 - TickWire gives no advice and no warranty (ISC license). You are responsible for every order sent from your account.

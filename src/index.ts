@@ -145,7 +145,7 @@ export {
   type TimeInForce,
 } from './trade/types.js';
 export { LIVE_HOSTS, SANDBOX_HOSTS, newClientOrderId } from './trade/common.js';
-export { AlpacaLiveBroker, BinanceLiveBroker, IbkrLiveBroker } from './trade/live.js';
+export { AlpacaLiveBroker, BinanceLiveBroker, IbkrLiveBroker, OandaLiveBroker } from './trade/live.js';
 export { AlpacaPaperBroker, alpacaAccount, alpacaOrder, alpacaPosition, type AlpacaPaperOptions } from './trade/alpaca.js';
 export { BinanceTestnetBroker, binanceOrder, type BinanceTestnetOptions } from './trade/binance.js';
 export { BROKER_IDS, LIVE_BROKER_IDS, SANDBOX_BROKER_IDS, UNSIGNED_BROKER_IDS, createBroker, type BrokerId, type BrokerOptions } from './trade/index.js';
@@ -203,3 +203,20 @@ export {
 } from './ibkr/provider.js';
 export { IbkrPaperBroker, ibkrAccount, ibkrFill, ibkrOrder, ibkrOrderBody, ibkrOrderType, ibkrPosition, type IbkrPaperOptions } from './ibkr/broker.js';
 export { isLoopback, loopbackFetch } from './core/local-fetch.js';
+
+// OANDA v20: forex, metals and CFDs (market data, practice and live orders behind the guard, trade history).
+export { OandaClient, OANDA_HOSTS, OANDA_ENV_VARS, oandaSymbol, type OandaClientOptions, type OandaEnvironment, type OandaAccountRef } from './oanda/client.js';
+export {
+  OandaProvider,
+  OANDA_TIMEFRAMES,
+  oandaCandle,
+  oandaGranularity,
+  oandaInstrument,
+  oandaQuote,
+  type OandaInstrument,
+  type OandaPriceComponent,
+  type OandaProviderOptions,
+  type OandaQuote,
+} from './oanda/provider.js';
+export { OandaPracticeBroker, oandaAccount, oandaOrder, oandaOrderBody, oandaPlaced, oandaPositions, type OandaBrokerOptions } from './oanda/broker.js';
+export { oandaFill, oandaFills, oandaInstrumentOf, type OandaFillsOptions } from './oanda/history.js';

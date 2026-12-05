@@ -1,0 +1,9 @@
+{
+  "account": {
+    "id": "101-004-1234567-001", "alias": "Primary", "currency": "USD", "balance": "100000.0000", "NAV": "99987.4210",
+    "unrealizedPL": "-12.5790", "pl": "0.0000", "marginUsed": "432.1000", "marginAvailable": "99555.3210",
+    "openTradeCount": 1, "openPositionCount": 1, "pendingOrderCount": 1, "hedgingEnabled": false,
+    "createdTime": "2026-12-01T08:00:00.000000000Z", "lastTransactionID": "12"
+  },
+  "lastTransactionID": "12"
+}

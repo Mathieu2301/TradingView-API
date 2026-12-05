@@ -39,7 +39,7 @@ export interface PreparedRequest {
   headers: Record<string, string>;
 }
 
-export type HttpMethod = 'GET' | 'POST' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 export interface SendOptions extends RequestOptions {
   method?: HttpMethod;

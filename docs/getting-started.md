@@ -158,7 +158,7 @@ const rich = await loadTripContext(trips, { timeframe: '1h' }); // trend, RSI, A
 console.table(groupBy(rich, 'context.entry.hour'));
 ```
 
-On Binance, trades made with Convert come from `importFills('binance-convert')` (same key). CSV exports work too: `fillsFromCsv(text)`. The recipe in [agents.md](agents.md#learn-a-traders-strategy) goes further.
+On Binance, trades made with Convert come from `importFills('binance-convert')` (same key); OANDA fills from `importFills('oanda')` (live) or `'oanda-practice'`. CSV exports work too: `fillsFromCsv(text)`. The recipe in [agents.md](agents.md#learn-a-traders-strategy) goes further.
 
 More in [`examples/`](../examples).
 
@@ -171,6 +171,7 @@ More in [`examples/`](../examples).
 | `KrakenProvider` | no | crypto spot (latest 720 candles per timeframe) | trades, candles |
 | `AlpacaProvider` | free Alpaca key (`APCA_API_KEY_ID`, `APCA_API_SECRET_KEY`) | US stocks, IEX feed on the free plan | trades, 1-minute bars |
 | `IbkrProvider` | your IBKR login, through your own Client Portal Gateway | stocks, futures (`ES@2026-12`), any contract by conid | candles (polled) |
+| `OandaProvider` | your OANDA token (`OANDA_PRACTICE_TOKEN`, or `OANDA_LIVE_TOKEN`) | forex (`EUR/USD`), gold and silver (`XAU/USD`), CFDs | candles (polled) |
 
 Interactive Brokers goes through IBKR's Client Portal Gateway, which you run and log in to yourself
 (`https://localhost:5000`, two-factor login, once a day):
@@ -184,6 +185,16 @@ const es = await ibkr.getCandles('ES@2026-12', '5m', { limit: 300 }); // ES alon
 `tickwire ibkr status` checks the login, `tickwire ibkr futures NQ` lists the contracts. Setup, market data
 subscriptions and limits: [providers.md](providers.md#interactive-brokers).
 
+OANDA takes a personal access token from your account's "Manage API Access" page (practice by default):
+
+```ts
+import { OandaProvider } from 'tickwire';
+const oanda = new OandaProvider(); // OANDA_PRACTICE_TOKEN
+const gold = await oanda.getCandles('XAU/USD', '1h', { limit: 300 });
+```
+
+`tickwire oanda instruments` lists what your account trades. Details: [providers.md](providers.md#oanda).
+
 Other sources (a broker, a data vendor, your own files) plug in with `defineProvider`, and several sources can be
 combined or compared: see [Your own sources](providers.md#your-own-sources).
 
@@ -192,7 +203,7 @@ combined or compared: see [Your own sources](providers.md#your-own-sources).
 ## Orders
 
 Orders always go through a guard holding your limits. Start on a sandbox: an Alpaca paper account, the Binance
-Spot Test Network or an Interactive Brokers paper account.
+Spot Test Network, an Interactive Brokers paper account or an OANDA practice account.
 
 ```ts
 import { BinanceTestnetBroker, guard } from 'tickwire';
@@ -211,10 +222,11 @@ await broker.kill('done for today'); // refuse new orders and cancel open ones; 
 | `AlpacaPaperBroker` (`alpaca-paper`) | paper account key: `APCA_API_KEY_ID`, `APCA_API_SECRET_KEY` | US stocks, crypto |
 | `BinanceTestnetBroker` (`binance-testnet`) | testnet.binance.vision key: `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | crypto spot |
 | `IbkrPaperBroker` (`ibkr-paper`) | none: your Client Portal Gateway, logged in with the paper username | stocks, futures (valued with their multiplier) |
+| `OandaPracticeBroker` (`oanda-practice`) | practice token: `OANDA_PRACTICE_TOKEN` | forex, metals (sizes in units of the base) |
 
 Real money: `AlpacaLiveBroker` (`alpaca-live`, `ALPACA_LIVE_API_KEY_ID` / `ALPACA_LIVE_API_SECRET_KEY`),
-`BinanceLiveBroker` (`binance-live`, `BINANCE_TRADE_API_KEY` / `BINANCE_TRADE_API_SECRET`) and `IbkrLiveBroker`
-(`ibkr-live`, the gateway logged in with your live username). The guard refuses them unless your limits contain
+`BinanceLiveBroker` (`binance-live`, `BINANCE_TRADE_API_KEY` / `BINANCE_TRADE_API_SECRET`), `IbkrLiveBroker`
+(`ibkr-live`, the gateway logged in with your live username) and `OandaLiveBroker` (`oanda-live`, `OANDA_LIVE_TOKEN`). The guard refuses them unless your limits contain
 `live: true`, `dailyLossLimit` and `maxOrderSize`; orders inside the limits then go out without confirmation
 (add `confirm` to approve each one). You are responsible for every order sent from your account: see
 [Orders with real money](agents.md#orders-with-real-money).

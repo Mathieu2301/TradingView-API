@@ -1,0 +1,8 @@
+{
+  "orders": [
+    { "id": "17", "createTime": "2026-12-04T11:22:00.000000000Z", "type": "LIMIT", "instrument": "XAU_USD", "units": "2", "price": "2600.000", "timeInForce": "GTC", "state": "PENDING", "clientExtensions": { "id": "tw-limit", "tag": "tickwire" } },
+    { "id": "19", "createTime": "2026-12-04T11:22:30.000000000Z", "type": "STOP_LOSS", "tradeID": "14", "price": "1.08000", "timeInForce": "GTC", "state": "PENDING" },
+    { "id": "20", "createTime": "2026-12-04T11:23:00.000000000Z", "type": "STOP", "instrument": "EUR_USD", "units": "-500", "price": "1.08000", "timeInForce": "GFD", "state": "PENDING" }
+  ],
+  "lastTransactionID": "20"
+}

@@ -1,0 +1,7 @@
+{
+  "orderRejectTransaction": { "id": "18", "time": "2026-12-04T11:23:00.000000000Z", "type": "MARKET_ORDER_REJECT", "instrument": "EUR_USD", "units": "1000", "rejectReason": "CLIENT_ORDER_ID_ALREADY_EXISTS" },
+  "relatedTransactionIDs": ["18"],
+  "lastTransactionID": "18",
+  "errorCode": "CLIENT_ORDER_ID_ALREADY_EXISTS",
+  "errorMessage": "The client Order ID specified is already in use"
+}

@@ -1,0 +1,5 @@
+{
+  "orderCreateTransaction": { "id": "17", "time": "2026-12-04T11:22:00.000000000Z", "type": "LIMIT_ORDER", "instrument": "XAU_USD", "units": "2", "price": "2600.000", "timeInForce": "GTC", "clientExtensions": { "id": "tw-limit", "tag": "tickwire" } },
+  "relatedTransactionIDs": ["17"],
+  "lastTransactionID": "17"
+}

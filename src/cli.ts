@@ -21,6 +21,7 @@ import { PROVIDER_IDS } from './providers/create.js';
 import { TRADE_COMMANDS, TRADE_HELP } from './trade/cli.js';
 import { IBKR_HELP, ibkrCommand } from './ibkr/cli.js';
 import { SOLANA_HELP, solanaCommand, solanaOptions } from './solana/cli.js';
+import { OANDA_HELP, oandaCommand } from './oanda/cli.js';
 
 const HELP = `tickwire: market data from the command line. Output is JSON on stdout; errors are JSON on stderr.
 
@@ -38,8 +39,8 @@ Custom sources: --plugin ./my-source.mjs (repeatable) or TICKWIRE_PLUGINS=a.mjs,
 default export is a provider definition ({ id, timeframes, getCandles }) or { providers, fillSources }.
 
 Providers: binance, coinbase, kraken, alpaca (APCA_API_KEY_ID / APCA_API_SECRET_KEY), ibkr (your Client Portal Gateway),
-jupiter (Solana token prices, quotes only).
-Instruments: BTC/USDT, ETH/USD, AAPL, futures ES@2026-12. Timeframes: 1m 5m 15m 1h 4h 1d 1w 1M.
+jupiter (Solana token prices, quotes only), oanda (forex and metals: EUR/USD, XAU/USD; OANDA_PRACTICE_TOKEN).
+Instruments: BTC/USDT, ETH/USD, AAPL, futures ES@2026-12, forex EUR/USD and gold XAU/USD (oanda). Timeframes: 1m 5m 15m 1h 4h 1d 1w 1M.
 
 Options for candles and check:
   --since <duration|time>   start, e.g. 7d, 6mo, 1y, 2026-01-01 (default: the last --limit candles)
@@ -51,7 +52,8 @@ Options for candles and check:
   --cache-dir <dir>         default: $TICKWIRE_CACHE or ~/.cache/tickwire
 
 Trades import reads the trader's own read-only key from the environment: BINANCE_API_KEY/BINANCE_API_SECRET,
-COINBASE_API_KEY/COINBASE_API_SECRET/COINBASE_API_PASSPHRASE, KRAKEN_API_KEY/KRAKEN_API_SECRET, APCA_* (--paper).
+COINBASE_API_KEY/COINBASE_API_SECRET/COINBASE_API_PASSPHRASE, KRAKEN_API_KEY/KRAKEN_API_SECRET, APCA_* (--paper),
+OANDA_LIVE_TOKEN (oanda) or OANDA_PRACTICE_TOKEN (oanda-practice).
 Binance and Coinbase need --symbols. binance-convert reads Binance Convert conversions (same key; --symbols filters,
 --since defaults to 2019-01-01). A .csv path reads a venue export instead. Default output: a summary plus the fills.
 
@@ -61,11 +63,14 @@ ${IBKR_HELP}
 
 ${SOLANA_HELP}
 
+${OANDA_HELP}
+
 Examples:
   tickwire candles binance BTC/USDT 1h --since 7d
   tickwire candles alpaca AAPL 1d --since 1y --format csv
   tickwire quote coinbase ETH/USD
   tickwire candles ibkr ES@2026-12 5m --since 2d
+  tickwire candles oanda XAU/USD 1h --since 7d
   tickwire trades import kraken --since 1y --format csv > trades.csv
   tickwire trades import binance-convert --format csv > conversions.csv
   tickwire solana balances --address <wallet>
@@ -250,6 +255,7 @@ const COMMANDS: Record<string, (pos: string[], values: Values) => Promise<void>>
   providers: providersCommand,
   ibkr: (pos, values) => ibkrCommand(pos, values, out),
   solana: (pos, values) => solanaCommand(pos, values, out),
+  oanda: (pos, values) => oandaCommand(pos, values, out),
   ...Object.fromEntries(Object.entries(TRADE_COMMANDS).map(([k, f]) => [k, (pos: string[], values: Values) => f(pos, values, out)])),
 };
 
@@ -267,6 +273,7 @@ async function main(argv: string[]) {
       'cache-dir': { type: 'string' },
       symbols: { type: 'string' },
       paper: { type: 'boolean' },
+      live: { type: 'boolean' },
       stream: { type: 'boolean' },
       plugin: { type: 'string', multiple: true },
       status: { type: 'string' },
