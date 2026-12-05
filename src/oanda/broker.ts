@@ -25,6 +25,24 @@ const STATE: Record<string, OrderStatus> = { PENDING: 'open', TRIGGERED: 'pendin
 
 const optNum = (v: unknown): number | undefined => (v === undefined || v === null || v === '' ? undefined : Number.isFinite(Number(v)) ? Number(v) : undefined);
 
+/** Filled size, average price and status of an order, from its ORDER_FILL transaction when known. */
+function execution(row: Record<string, unknown>, units: number, fill: unknown): { filled: number; avg: number | undefined; status: OrderStatus } {
+  const state = String(row.state);
+  const known = isRecord(fill);
+  const filled = known ? Math.abs(Number(fill.units) || 0) : state === 'FILLED' ? Math.abs(units) : 0;
+  const status = STATE[state] ?? 'open';
+  return {
+    filled,
+    avg: known ? optNum(fill.fullVWAP ?? fill.price) : undefined,
+    status: status === 'filled' && filled > 0 && filled < Math.abs(units) ? 'partially_filled' : status,
+  };
+}
+
+const closedAt = (row: Record<string, unknown>): number | undefined => {
+  const t = row.filledTime ?? row.cancelledTime;
+  return typeof t === 'string' ? Date.parse(t) : undefined;
+};
+
 /** A v20 order object (`GET /v3/accounts/{id}/orders/{specifier}`) to an Order; `fill` is its ORDER_FILL transaction when known. */
 export function oandaOrder(row: unknown, fill?: unknown, broker = ID): Order {
   if (!isRecord(row) || row.id === undefined || typeof row.instrument !== 'string') throw new ProviderError(`${broker}: unexpected order payload`, { provider: broker });
@@ -32,10 +50,7 @@ export function oandaOrder(row: unknown, fill?: unknown, broker = ID): Order {
   const type = TYPE[String(row.type)] ?? 'market';
   const price = optNum(row.price);
   const ext = isRecord(row.clientExtensions) ? row.clientExtensions : {};
-  const filled = isRecord(fill) ? Math.abs(Number(fill.units) || 0) : String(row.state) === 'FILLED' ? Math.abs(units) : 0;
-  const avg = isRecord(fill) ? optNum(fill.fullVWAP ?? fill.price) : undefined;
-  let status = STATE[String(row.state)] ?? 'open';
-  if (status === 'filled' && filled > 0 && filled < Math.abs(units)) status = 'partially_filled';
+  const { filled, avg, status } = execution(row, units, fill);
   return compact({
     broker,
     id: String(row.id),
@@ -51,20 +66,30 @@ export function oandaOrder(row: unknown, fill?: unknown, broker = ID): Order {
     limitPrice: type === 'limit' ? price : undefined,
     stopPrice: type === 'stop' ? price : undefined,
     createdAt: isoMs(row.createTime, 'createTime', broker),
-    updatedAt: typeof (row.filledTime ?? row.cancelledTime) === 'string' ? Date.parse(String(row.filledTime ?? row.cancelledTime)) : undefined,
+    updatedAt: closedAt(row),
   });
+}
+
+/** The transaction `key` of an order answer, when it belongs to order `id`. */
+function linked(body: Record<string, unknown>, key: string, id: string): Record<string, unknown> | undefined {
+  const tx = body[key];
+  return isRecord(tx) && String(tx.orderID) === id ? tx : undefined;
+}
+
+function placedStatus(fill: Record<string, unknown> | undefined, cancel: Record<string, unknown> | undefined, filled: number, size: number): OrderStatus {
+  if (fill) return cancel || filled < size ? 'partially_filled' : 'filled';
+  return cancel ? 'canceled' : 'open';
 }
 
 /** The answer to `POST /orders` (create, then fill or cancel transactions) to an Order. */
 export function oandaPlaced(body: unknown, order: NormalizedOrder, broker = ID): Order {
   const create = isRecord(body) && isRecord(body.orderCreateTransaction) ? body.orderCreateTransaction : undefined;
-  if (!create || create.id === undefined) throw new ProviderError(`${broker}: unexpected order answer`, { provider: broker });
+  if (!isRecord(body) || !create || create.id === undefined) throw new ProviderError(`${broker}: unexpected order answer`, { provider: broker });
   const id = String(create.id);
-  const fill = isRecord(body) && isRecord(body.orderFillTransaction) && String(body.orderFillTransaction.orderID) === id ? body.orderFillTransaction : undefined;
-  const cancel = isRecord(body) && isRecord(body.orderCancelTransaction) && String(body.orderCancelTransaction.orderID) === id ? body.orderCancelTransaction : undefined;
+  const fill = linked(body, 'orderFillTransaction', id);
+  const cancel = linked(body, 'orderCancelTransaction', id);
   const filled = fill ? Math.abs(Number(fill.units) || 0) : 0;
   const size = Math.abs(Number(create.units) || order.size || 0);
-  const status: OrderStatus = fill ? (filled < size ? 'partially_filled' : 'filled') : cancel ? 'canceled' : 'open';
   return compact({
     broker,
     id,
@@ -72,7 +97,7 @@ export function oandaPlaced(body: unknown, order: NormalizedOrder, broker = ID):
     instrument: order.instrument,
     side: order.side,
     type: order.type,
-    status: cancel && fill ? 'partially_filled' : status,
+    status: placedStatus(fill, cancel, filled, size),
     timeInForce: order.timeInForce,
     size,
     filledSize: filled,

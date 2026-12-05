@@ -1,6 +1,7 @@
 import { systemClock } from '../core/clock.js';
 import { instrument as toInstrument } from '../core/instrument.js';
 import { ProviderError } from '../core/errors.js';
+import type { Query } from '../core/http.js';
 import type { Instrument } from '../core/types.js';
 import { isoMs, isRecord, num } from '../core/util.js';
 import type { Fill } from '../history/fill.js';
@@ -59,36 +60,41 @@ export interface OandaFillsOptions extends ImportOptions, Omit<OandaClientOption
 export async function oandaFills(options: OandaFillsOptions = {}): Promise<Fill[]> {
   const http = options.client ?? new OandaClient(options.environment === 'live' ? 'oanda' : 'oanda-practice', options);
   const provider = http.environment === 'live' ? 'oanda' : 'oanda-practice';
-  const clock = options.clock ?? systemClock;
-  const { from, to } = range(options, clock.now());
+  const signal = options.signal ? { signal: options.signal } : {};
+  const { from, to } = range(options, (options.clock ?? systemClock).now());
   const id = await http.accountId();
-  const summary = await http.call<unknown>('GET', `/v3/accounts/${id}/summary`, options.signal ? { signal: options.signal } : {});
-  const account = isRecord(summary) && isRecord(summary.account) ? summary.account : {};
-  const currency = typeof account.currency === 'string' ? account.currency : undefined;
+  const { currency, created } = await accountInfo(http, id, signal);
   // Without a start, everything since the account was opened. One request covers at most a year.
-  const created = typeof account.createdTime === 'string' ? Date.parse(account.createdTime) : NaN;
-  const start = from > 0 ? from : Number.isFinite(created) ? created : to - 5 * 365 * DAY;
+  const start = from > 0 ? from : (created ?? to - 5 * 365 * DAY);
+  const pageSize = Math.min(Math.max(options.pageSize ?? 1000, 1), 1000);
   const out: Fill[] = [];
   for (let windowStart = start; windowStart < to; windowStart += WINDOW) {
-    const windowEnd = Math.min(to, windowStart + WINDOW);
-    const index = await http.call<unknown>('GET', `/v3/accounts/${id}/transactions`, {
-      query: {
-        type: 'ORDER_FILL',
-        pageSize: Math.min(Math.max(options.pageSize ?? 1000, 1), 1000),
-        from: new Date(windowStart).toISOString(),
-        to: new Date(windowEnd).toISOString(),
-      },
-      ...(options.signal ? { signal: options.signal } : {}),
-    });
-    if (!isRecord(index) || !Array.isArray(index.pages)) throw new ProviderError(`${provider}: unexpected transactions payload`, { provider });
-    for (const url of index.pages) {
+    const query = { type: 'ORDER_FILL', pageSize, from: new Date(windowStart).toISOString(), to: new Date(Math.min(to, windowStart + WINDOW)).toISOString() };
+    for (const url of await pageUrls(http, id, query, provider, signal)) {
       options.signal?.throwIfAborted();
-      const page = await http.page<unknown>(String(url), options.signal);
-      if (!isRecord(page) || !Array.isArray(page.transactions)) throw new ProviderError(`${provider}: unexpected transactions page`, { provider });
-      const fills = page.transactions.map((t) => oandaFill(t, currency, provider)).filter((f): f is Fill => f !== undefined);
+      const fills = await pageFills(http, String(url), currency, provider, options.signal);
       out.push(...fills.filter((f) => f.time >= from && f.time <= to && !seen(out, f)));
       options.onPage?.({ fills: fills.length, total: out.length });
     }
   }
   return out.sort((a, b) => a.time - b.time);
+}
+
+async function accountInfo(http: OandaClient, id: string, signal: { signal?: AbortSignal }): Promise<{ currency: string | undefined; created: number | undefined }> {
+  const summary = await http.call<unknown>('GET', `/v3/accounts/${id}/summary`, signal);
+  const account = isRecord(summary) && isRecord(summary.account) ? summary.account : {};
+  const created = typeof account.createdTime === 'string' ? Date.parse(account.createdTime) : NaN;
+  return { currency: typeof account.currency === 'string' ? account.currency : undefined, created: Number.isFinite(created) ? created : undefined };
+}
+
+async function pageUrls(http: OandaClient, id: string, query: Query, provider: string, signal: { signal?: AbortSignal }): Promise<unknown[]> {
+  const index = await http.call<unknown>('GET', `/v3/accounts/${id}/transactions`, { query, ...signal });
+  if (!isRecord(index) || !Array.isArray(index.pages)) throw new ProviderError(`${provider}: unexpected transactions payload`, { provider });
+  return index.pages;
+}
+
+async function pageFills(http: OandaClient, url: string, currency: string | undefined, provider: string, signal: AbortSignal | undefined): Promise<Fill[]> {
+  const page = await http.page<unknown>(url, signal);
+  if (!isRecord(page) || !Array.isArray(page.transactions)) throw new ProviderError(`${provider}: unexpected transactions page`, { provider });
+  return page.transactions.map((t) => oandaFill(t, currency, provider)).filter((f): f is Fill => f !== undefined);
 }
