@@ -10,9 +10,10 @@ Install with `npm install tickwire` (or `bun add tickwire`); the `tickwire` comm
   - Binance, Coinbase and Kraken market data needs no key.
   - Alpaca needs the user's key in `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY`.
   - Interactive Brokers (`ibkr`) needs the user's own Client Portal Gateway running and logged in on the same machine (see below). Never try to log in for them.
+  - OANDA (`oanda`, forex and gold) needs the user's own personal access token: `OANDA_PRACTICE_TOKEN` (practice, the default) or `OANDA_LIVE_TOKEN`. Never share it or show OANDA prices to anyone but the user.
   - Importing the trader's own history needs their read-only key for that venue (see below).
   - Data is for the user's own use: never redistribute it. Each provider's terms are in [providers.md](providers.md).
-- **Instruments.** Crypto pairs are written `BASE/QUOTE` (`BTC/USDT` on Binance, `BTC/USD` on Coinbase and Kraken). Stocks are written by ticker (`AAPL`, Alpaca). For your own sources: forex pairs are `instrument('EUR/USD', { assetClass: 'forex' })`, futures `ES@2026-12` (root and contract month; `ES` alone is the source's continuous contract). Shorts are allowed by default on stocks, forex and futures, not on crypto.
+- **Instruments.** Crypto pairs are written `BASE/QUOTE` (`BTC/USDT` on Binance, `BTC/USD` on Coinbase and Kraken). Stocks are written by ticker (`AAPL`, Alpaca). Forex and gold on OANDA: `EUR/USD`, `XAU/USD`. For your own sources: forex pairs are `instrument('EUR/USD', { assetClass: 'forex' })`, futures `ES@2026-12` (root and contract month; `ES` alone is the source's continuous contract). Shorts are allowed by default on stocks, forex and futures, not on crypto.
 - **Timeframes:** `1m 5m 15m 1h 4h 1d 1w 1M`. Durations for ranges: `90m 12h 7d 2w 6mo 1y`.
 - **Times are milliseconds since the epoch, in UTC.** A candle's `time` is its open time, and `closed: false` means it is still forming.
 - **Keep outputs small.** Print summaries (last value, counts, extremes), not thousands of candles.
@@ -194,10 +195,46 @@ const q = await ibkr.getQuote('GC@2027-02');        // q.availability: 'realtime
   `availability` before treating a price as live, and tell the user.
 - Keep to IBKR's limits: one history call per 1.25 s is enforced for you, so fetch only what you need.
 
+## OANDA (forex and gold)
+
+The trader generates a personal access token in their OANDA account ("Manage API Access") and puts it in
+`OANDA_PRACTICE_TOKEN` (fxTrade Practice, play money) or `OANDA_LIVE_TOKEN` (the real account). Market data works
+with either; practice is the default (`OANDA_ENVIRONMENT=live` or `environment: 'live'` switches).
+
+```sh
+tickwire oanda account                  # which account, balance, NAV, margin available
+tickwire oanda instruments --type METAL # XAU_USD, XAG_USD...
+tickwire candles oanda EUR/USD 15m --since 2d
+tickwire quote oanda XAU/USD
+tickwire trades import oanda-practice --since 90d   # oanda: the live account
+```
+
+```ts
+import { OandaProvider, OandaPracticeBroker, guard } from 'tickwire';
+const oanda = new OandaProvider();                    // OANDA_PRACTICE_TOKEN
+const gold = await oanda.getCandles('XAU/USD', '1h', { limit: 200 });
+const fx = guard(new OandaPracticeBroker(), {
+  instruments: ['EUR/USD', 'XAU/USD'],
+  maxOrderNotional: 20_000,   // in the quote currency: USD here
+  maxOrderSize: 10_000,       // units of the base: euros, ounces of gold
+  allowShort: true,           // selling a pair you do not hold is ordinary in forex
+  dailyLossLimit: 200,
+});
+await fx.placeOrder({ instrument: 'EUR/USD', side: 'sell', size: 5000 });
+```
+
+- Sizes are units of the base currency (1 000 units of `EUR/USD` = 1 000 euros), whole units on currency pairs.
+  Market orders are fill-or-kill: when the market is closed (Friday evening to Sunday evening, New York time) they
+  come back `canceled`, nothing is left on the book.
+- Candles are aligned on UTC like every source, not on OANDA's 17:00 New York day; `volume` is a tick count.
+- OANDA's licence asks that automated trading be tested on practice first and never left unattended, and treats
+  arbitrage, scalping and pip-hunting as unauthorized: stay on the trader's own rules, on practice until they move.
+- `oanda-live` trades the real account under the live limits (below), with `OANDA_LIVE_TOKEN`.
+
 ## Orders on a paper account
 
 Sandboxes: an Alpaca paper account (`alpaca-paper`), the Binance Spot Test Network (`binance-testnet`) and an
-Interactive Brokers paper account (`ibkr-paper`). No real money is involved. Real-money brokers exist too
+Interactive Brokers paper account (`ibkr-paper`) and an OANDA fxTrade Practice account (`oanda-practice`). No real money is involved. Real-money brokers exist too
 (see [Orders with real money](#orders-with-real-money)); the guard refuses them unless the trader turned them on.
 
 Your role does not change. You assist a trader who trades by hand: practise the trader's confirmed rules on
@@ -267,7 +304,7 @@ come from `--guard limits.json` or `~/.local/state/tickwire/guard.json`. Also `t
 
 ## Orders with real money
 
-`alpaca-live`, `binance-live` and `ibkr-live` place orders on the trader's real account. They work like the
+`alpaca-live`, `binance-live`, `ibkr-live` and `oanda-live` place orders on the trader's real account. They work like the
 sandbox brokers, with three differences:
 
 - **The trader turns it on, never you.** The guard refuses a live broker unless the limits contain
@@ -275,8 +312,8 @@ sandbox brokers, with three differences:
   get an order through, and never move a script from a sandbox to a live broker without the trader asking.
 - **Keys of their own.** `ALPACA_LIVE_API_KEY_ID` / `ALPACA_LIVE_API_SECRET_KEY` (a live Alpaca trading key),
   `BINANCE_TRADE_API_KEY` / `BINANCE_TRADE_API_SECRET` (a Binance key with spot trading enabled; the read-only
-  `BINANCE_API_KEY` used for imports is never used for orders), and for IBKR the gateway logged in with the live
-  username. The trader creates them; ask them to restrict the key to their IP where the venue allows it, and
+  `BINANCE_API_KEY` used for imports is never used for orders), `OANDA_LIVE_TOKEN` (never the practice token's
+  variable), and for IBKR the gateway logged in with the live username. The trader creates them; ask them to restrict the key to their IP where the venue allows it, and
   never to enable withdrawals.
 - **No confirmation by default.** Once the limits are set, orders inside them go out without a question. Pass
   `confirm` if the trader wants to approve each one. Test the same script with `dryRun: true` (or on the

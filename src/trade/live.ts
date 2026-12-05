@@ -1,6 +1,7 @@
 import type { InstrumentLike } from '../core/instrument.js';
 import type { Fill, FillQuery } from '../history/fill.js';
 import { IbkrPaperBroker, type IbkrPaperOptions } from '../ibkr/broker.js';
+import { OandaPracticeBroker, type OandaBrokerOptions } from '../oanda/broker.js';
 import { AlpacaPaperBroker, type AlpacaPaperOptions } from './alpaca.js';
 import { BinanceTestnetBroker, type BinanceTestnetOptions } from './binance.js';
 import { LIVE_ENGINE } from './common.js';
@@ -86,5 +87,16 @@ export class BinanceLiveBroker extends LiveBroker {
 export class IbkrLiveBroker extends LiveBroker {
   constructor(options: IbkrPaperOptions = {}) {
     super('ibkr-live', new IbkrPaperBroker({ ...options, [LIVE_ENGINE]: true } as IbkrPaperOptions));
+  }
+}
+
+/**
+ * Your live OANDA fxTrade account, https://api-fxtrade.oanda.com, with a personal access token of that account in
+ * `OANDA_LIVE_TOKEN` (deliberately not the practice token's variable) and, when the token has several accounts,
+ * `OANDA_LIVE_ACCOUNT_ID`.
+ */
+export class OandaLiveBroker extends LiveBroker {
+  constructor(options: OandaBrokerOptions = {}) {
+    super('oanda-live', new OandaPracticeBroker({ ...options, [LIVE_ENGINE]: true } as OandaBrokerOptions));
   }
 }

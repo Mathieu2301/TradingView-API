@@ -1,0 +1,9 @@
+{
+  "time": "2026-12-04T11:20:01.123456789Z",
+  "prices": [
+    { "type": "PRICE", "instrument": "XAU_USD", "time": "2026-12-04T11:20:00.987654321Z", "tradeable": true, "status": "tradeable",
+      "bids": [ { "price": "2651.215", "liquidity": 250 }, { "price": "2651.105", "liquidity": 500 } ],
+      "asks": [ { "price": "2651.565", "liquidity": 250 }, { "price": "2651.675", "liquidity": 500 } ],
+      "closeoutBid": "2651.105", "closeoutAsk": "2651.675" }
+  ]
+}

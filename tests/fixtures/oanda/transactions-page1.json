@@ -1,0 +1,7 @@
+{
+  "transactions": [
+    { "id": "6", "time": "2026-12-02T10:00:00.000000000Z", "type": "ORDER_FILL", "orderID": "5", "instrument": "USD_JPY", "units": "-2000", "price": "150.120", "fullVWAP": "150.120", "pl": "0.0000", "financing": "0.0000", "commission": "0.0000", "halfSpreadCost": "0.0500", "reason": "MARKET_ORDER" },
+    { "id": "14", "time": "2026-12-04T11:21:00.100000000Z", "type": "ORDER_FILL", "orderID": "13", "instrument": "EUR_USD", "units": "1000", "price": "1.08490", "fullVWAP": "1.08490", "pl": "0.0000", "commission": "0.0000", "reason": "MARKET_ORDER" }
+  ],
+  "lastTransactionID": "30"
+}

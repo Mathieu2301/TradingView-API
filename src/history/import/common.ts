@@ -30,13 +30,15 @@ export function range(options: FillQuery, now: number): { from: number; to: numb
 
 function bodyMessage(body: unknown): string | undefined {
   if (isRecord(body)) {
-    for (const k of ['msg', 'message', 'error']) if (typeof body[k] === 'string') return body[k] as string;
+    for (const k of ['msg', 'message', 'errorMessage', 'error']) if (typeof body[k] === 'string') return body[k] as string;
   }
   return typeof body === 'string' && body.trim() ? body.trim().slice(0, 160) : undefined;
 }
 
 function bodyCode(body: unknown): string | undefined {
-  return isRecord(body) && (typeof body.code === 'number' || typeof body.code === 'string') ? String(body.code) : undefined;
+  if (!isRecord(body)) return undefined;
+  const code = body.code ?? body.errorCode;
+  return typeof code === 'number' || typeof code === 'string' ? String(code) : undefined;
 }
 
 /**

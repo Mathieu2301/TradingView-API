@@ -1,0 +1,9 @@
+{
+  "instruments": [
+    { "name": "EUR_USD", "type": "CURRENCY", "displayName": "EUR/USD", "pipLocation": -4, "displayPrecision": 5, "tradeUnitsPrecision": 0, "minimumTradeSize": "1", "maximumOrderUnits": "100000000", "marginRate": "0.0333" },
+    { "name": "XAU_USD", "type": "METAL", "displayName": "Gold", "pipLocation": -2, "displayPrecision": 3, "tradeUnitsPrecision": 0, "minimumTradeSize": "1", "maximumOrderUnits": "5000", "marginRate": "0.05" },
+    { "name": "USD_JPY", "type": "CURRENCY", "displayName": "USD/JPY", "pipLocation": -2, "displayPrecision": 3, "tradeUnitsPrecision": 0, "minimumTradeSize": "1", "maximumOrderUnits": "100000000", "marginRate": "0.04" },
+    { "name": "SPX500_USD", "type": "CFD", "displayName": "US SPX 500", "pipLocation": 0, "displayPrecision": 1, "tradeUnitsPrecision": 1, "minimumTradeSize": "0.1", "maximumOrderUnits": "10000", "marginRate": "0.05" }
+  ],
+  "lastTransactionID": "12"
+}

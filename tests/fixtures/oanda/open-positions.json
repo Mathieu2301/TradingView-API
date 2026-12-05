@@ -1,0 +1,7 @@
+{
+  "positions": [
+    { "instrument": "EUR_USD", "pl": "0", "unrealizedPL": "-0.1100", "long": { "units": "1000", "averagePrice": "1.08490", "pl": "0", "unrealizedPL": "-0.1100", "tradeIDs": ["14"] }, "short": { "units": "0", "pl": "0", "unrealizedPL": "0.0000" } },
+    { "instrument": "USD_JPY", "pl": "0", "unrealizedPL": "3.2000", "long": { "units": "0", "pl": "0", "unrealizedPL": "0.0000" }, "short": { "units": "-2000", "averagePrice": "150.120", "pl": "0", "unrealizedPL": "3.2000", "tradeIDs": ["9"] } }
+  ],
+  "lastTransactionID": "20"
+}

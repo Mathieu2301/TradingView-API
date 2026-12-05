@@ -4,6 +4,8 @@
 
 Market prices, alerts and backtests for your trading, from official exchange and broker APIs! 📈
 
+🌐 English · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md)
+
 ## 🟢 Want an AI agent that trades your way?
 
 ### 🚀 [It learns your strategy, watches the markets 24/7 and keeps you to your rules](https://molted.studio/dreams/ai-agent-for-day-traders?utm_source=github&utm_medium=readme&utm_campaign=tickwire&utm_content=need-help)
@@ -16,7 +18,7 @@ Market prices, alerts and backtests for your trading, from official exchange and
 - ✅ Indicators: RSI, MACD, moving averages, Bollinger Bands, ATR, VWAP
 - ✅ Backtests with fees and slippage
 - ✅ Your trade history: import, round trips and the market context of every entry
-- ✅ Crypto (Binance, Coinbase, Kraken), US stocks (Alpaca), stocks and futures (Interactive Brokers)
+- ✅ Crypto (Binance, Coinbase, Kraken), US stocks (Alpaca), stocks and futures (Interactive Brokers), forex and gold (OANDA)
 - ✅ Plug in your own data source or broker, and cross-check sources
 - ✅ Orders on paper accounts or your real account, within the limits you set
 - ✅ Solana wallets: balances, swap history and swaps through Jupiter

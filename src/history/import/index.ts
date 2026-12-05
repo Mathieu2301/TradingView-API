@@ -10,17 +10,19 @@ import { krakenFills, type KrakenFillsOptions } from './kraken.js';
 import { AlpacaPaperBroker } from '../../trade/alpaca.js';
 import { BinanceTestnetBroker } from '../../trade/binance.js';
 import { solanaFills, type SolanaFillsOptions } from '../../solana/history.js';
+import { oandaFills, type OandaFillsOptions } from '../../oanda/history.js';
 
 export type ImportFillsOptions = ImportOptions & {
   /** Needed by Binance and Coinbase, which return fills one pair at a time; a filter for `binance-convert`. */
   instruments?: InstrumentLike[];
 } & Partial<Omit<BinanceFillsOptions & BinanceConvertFillsOptions & CoinbaseFillsOptions & KrakenFillsOptions & AlpacaFillsOptions, 'instruments'>> &
-  Pick<SolanaFillsOptions, 'address' | 'tokens' | 'rpcUrl' | 'maxTransactions' | 'quoteAssets'>;
+  Pick<SolanaFillsOptions, 'address' | 'tokens' | 'rpcUrl' | 'maxTransactions' | 'quoteAssets'> &
+  Pick<OandaFillsOptions, 'token' | 'accountId'>;
 
 /** Reads a venue's fills; receives the options given to `importFills`. */
 export type FillSource = (options: ImportFillsOptions) => Promise<Fill[]>;
 
-const BUILT_IN_VENUES = ['binance', 'binance-convert', 'coinbase', 'kraken', 'alpaca', 'alpaca-paper', 'binance-testnet', 'solana'];
+const BUILT_IN_VENUES = ['binance', 'binance-convert', 'coinbase', 'kraken', 'alpaca', 'alpaca-paper', 'binance-testnet', 'solana', 'oanda', 'oanda-practice'];
 const fillSources = new Map<string, FillSource>();
 
 /**
@@ -48,7 +50,8 @@ export function fillVenues(): string[] {
  * `KRAKEN_API_KEY`/`KRAKEN_API_SECRET`, `APCA_API_KEY_ID`/`APCA_API_SECRET_KEY`). `binance` reads spot trades,
  * `binance-convert` the conversions made with Binance Convert (same key). `alpaca-paper` and `binance-testnet`
  * read the sandbox accounts the order tools trade on (`BINANCE_TESTNET_API_KEY` / `_SECRET`). `solana` reads the swaps of a
- * wallet from public chain data (`address` or `SOLANA_WALLET_ADDRESS`, no key). Other venues: `registerFillSource`.
+ * wallet from public chain data (`address` or `SOLANA_WALLET_ADDRESS`, no key). `oanda` reads the live fxTrade account
+ * (`OANDA_LIVE_TOKEN`), `oanda-practice` the practice one (`OANDA_PRACTICE_TOKEN`). Other venues: `registerFillSource`.
  */
 export function importFills(venue: string, options: ImportFillsOptions = {}): Promise<Fill[]> {
   const needInstruments = () => {
@@ -72,6 +75,10 @@ export function importFills(venue: string, options: ImportFillsOptions = {}): Pr
       return new BinanceTestnetBroker(options).fills({ ...options, instruments: needInstruments() });
     case 'solana':
       return solanaFills(options as SolanaFillsOptions);
+    case 'oanda':
+      return oandaFills({ ...options, environment: 'live' });
+    case 'oanda-practice':
+      return oandaFills({ ...options, environment: 'practice' });
     default: {
       const source = fillSources.get(venue.toLowerCase());
       if (source) return source(options);

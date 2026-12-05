@@ -23,9 +23,10 @@ export const TRADE_HELP = `Trading, on sandboxes or (with live: true in your lim
 
 Sandbox brokers: ${SANDBOX_BROKER_IDS.join(', ')} (keys: APCA_API_KEY_ID/APCA_API_SECRET_KEY of the paper account,
 BINANCE_TESTNET_API_KEY/BINANCE_TESTNET_API_SECRET from testnet.binance.vision; ibkr-paper: your gateway logged in
-with the paper username).
+with the paper username; oanda-practice: OANDA_PRACTICE_TOKEN of an fxTrade Practice account).
 Real money: ${LIVE_BROKER_IDS.join(', ')} (keys: ALPACA_LIVE_API_KEY_ID/ALPACA_LIVE_API_SECRET_KEY,
-BINANCE_TRADE_API_KEY/BINANCE_TRADE_API_SECRET; ibkr-live: your gateway logged in with your live username). Refused
+BINANCE_TRADE_API_KEY/BINANCE_TRADE_API_SECRET, OANDA_LIVE_TOKEN; ibkr-live: your gateway logged in with your live
+username). Refused
 unless the limits have "live": true, "dailyLossLimit" and "maxOrderSize".
 On-chain: ${UNSIGNED_BROKER_IDS.join(', ')} builds unsigned swaps for your own wallet; solana-live signs with a hot wallet
 (see Solana below).
